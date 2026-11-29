@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { eq, inArray, or } from "drizzle-orm";
 import type { Profile } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
-import { announcementDestinations, announcementJobs, auditLogs, events, profiles } from "@/lib/db/schema";
+import { announcementDestinations, announcementJobs, auditLogs, events, profiles, reports } from "@/lib/db/schema";
 import { parseEventUrl } from "@/lib/events/url";
 import type { ParsedEvent } from "@/lib/validation/event";
 
@@ -64,7 +64,23 @@ export class Fixture {
     return db.select().from(announcementJobs).where(eq(announcementJobs.eventId, eventId));
   }
 
+  /** Recap photos live in Storage, not the database: remove whatever the tests uploaded for these events. */
+  private async removeRecapFiles(eventIds: string[]) {
+    const bucket = admin.storage.from("recaps");
+    for (const id of eventIds) {
+      const { data: files } = await bucket.list(id, { limit: 1000 });
+      if (files?.length) await bucket.remove(files.map((f) => `${id}/${f.name}`));
+    }
+  }
+
   async cleanup() {
+    if (this.userIds.length) {
+      const own = await db.select({ id: events.id }).from(events).where(inArray(events.creatorId, this.userIds));
+      await this.removeRecapFiles([...new Set([...this.eventIds, ...own.map((o) => o.id)])]);
+      await db.delete(reports).where(inArray(reports.handledBy, this.userIds)); // handled_by has no cascade
+    } else {
+      await this.removeRecapFiles(this.eventIds);
+    }
     if (this.eventIds.length) {
       await db.delete(auditLogs).where(or(inArray(auditLogs.entityId, this.eventIds)));
       await db.delete(events).where(inArray(events.id, this.eventIds)); // cascades jobs, reviews, revisions

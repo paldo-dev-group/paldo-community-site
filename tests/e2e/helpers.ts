@@ -44,10 +44,10 @@ export async function signInAs(
 }
 
 /** Inserts an already-published event (skips the moderation UI, which events.spec.ts covers). */
-export async function insertPublishedEvent(creatorId: string, title: string): Promise<{ id: string; slug: string }> {
+export async function insertPublishedEvent(creatorId: string, title: string, opts: { started?: boolean } = {}): Promise<{ id: string; slug: string }> {
   const shortId = Math.random().toString(36).slice(2, 10);
   const slug = `e2e-${shortId}`;
-  const start = new Date(Date.now() + 5 * 86_400_000).toISOString();
+  const start = new Date(Date.now() + (opts.started ? -3_600_000 : 5 * 86_400_000)).toISOString();
   const [row] = await sql`insert into events (short_id, slug, creator_id, url, canonical_url, title, starts_at, timezone, status, published_at, show_attribution)
     values (${shortId}, ${slug}, ${creatorId}, ${"https://example.com/" + shortId}, ${"https://example.com/" + shortId}, ${title}, ${start}, 'Asia/Manila', 'published', now(), false) returning id`;
   return { id: row.id as string, slug };
@@ -57,6 +57,12 @@ export async function cleanup(titlePrefix: string) {
   const ev = await sql`select id from events where title like ${titlePrefix + "%"}`;
   const ids = ev.map((e) => e.id as string);
   if (ids.length) {
+    // Recap photos live in the private bucket, under <eventId>/.
+    const recaps = admin.storage.from("recaps");
+    for (const id of ids) {
+      const { data: files } = await recaps.list(id, { limit: 1000 });
+      if (files?.length) await recaps.remove(files.map((f) => `${id}/${f.name}`));
+    }
     await sql`delete from audit_logs where entity_id = any(${ids})`;
     await sql`delete from events where id = any(${ids})`;
   }
@@ -67,6 +73,7 @@ export async function cleanup(titlePrefix: string) {
     if (files?.length) await bucket.remove(files.map((f) => `${id}/${f.name}`));
   }
   if (created.length) {
+    await sql`delete from reports where handled_by = any(${created}::uuid[])`; // handled_by has no cascade
     await sql`delete from audit_logs where actor_id = any(${created}::uuid[])`;
     await sql`delete from profiles where id = any(${created}::uuid[])`;
     for (const id of created) await admin.auth.admin.deleteUser(id);

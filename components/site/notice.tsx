@@ -12,6 +12,14 @@ const OK: Record<string, string> = {
   avatar_saved: "Photo updated.",
   avatar_removed: "Photo removed.",
   link_removed: "Link removed.",
+  recap_posted: "Your recap is posted.",
+  recap_photos_added: "Photos added.",
+  recap_saved: "Recap updated.",
+  recap_deleted: "Recap deleted.",
+  recap_photo_deleted: "Photo removed.",
+  reported: "Thanks. A moderator will take a look.",
+  report_hidden: "Hidden. It no longer appears anywhere.",
+  report_dismissed: "Report dismissed.",
 };
 
 const ERR: Record<string, string> = {
@@ -31,6 +39,8 @@ const ERR: Record<string, string> = {
   avatar_too_small: "That photo is too small. Use one at least 64 pixels wide and tall.",
   avatar_unreadable: "We couldn't read that image. Try a different one.",
   avatar_storage: "We couldn't save your photo. Please try again.",
+  limit: "You've reached the limit for recaps or photos on this event.",
+  report_limit: "You have 20 reports waiting for a moderator. Please wait until they're reviewed.",
 };
 
 export function Notice({ msg }: { msg?: string }) {
