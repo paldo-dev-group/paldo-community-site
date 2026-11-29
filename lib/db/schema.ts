@@ -60,6 +60,12 @@ export const jobTypeEnum = pgEnum("announcement_job_type", [
   "cancelled",
   "digest",
 ]);
+export const socialPlatformEnum = pgEnum("social_platform", [
+  "github", "gitlab", "linkedin", "x", "facebook", "instagram", "threads", "bluesky",
+  "youtube", "tiktok", "devto", "medium", "hashnode", "stackoverflow", "dribbble",
+  "behance", "discord", "website",
+]);
+export const attendanceStatusEnum = pgEnum("attendance_status", ["going", "not_going"]);
 export const jobStatusEnum = pgEnum("announcement_job_status", [
   "pending",
   "posted_manually",
@@ -273,4 +279,47 @@ export const eventLinkClicks = pgTable(
     count: integer("count").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.eventId, t.day] })],
+).enableRLS();
+
+// ---------- profile social links ----------
+
+export const profileSocialLinks = pgTable(
+  "profile_social_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    profileId: uuid("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    platform: socialPlatformEnum("platform").notNull(),
+    url: text("url").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("profile_social_links_profile_url_key").on(t.profileId, t.url),
+    index("profile_social_links_profile_idx").on(t.profileId, t.sortOrder),
+    check("profile_social_links_https", sql`${t.url} like 'https://%'`),
+    check("profile_social_links_url_len", sql`char_length(${t.url}) <= 300`),
+  ],
+).enableRLS();
+
+// ---------- attendance (Going / Not going) ----------
+
+export const eventAttendance = pgTable(
+  "event_attendance",
+  {
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    profileId: uuid("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    status: attendanceStatusEnum("status").notNull(),
+    updatedAt: timestamps.updatedAt,
+  },
+  (t) => [
+    primaryKey({ columns: [t.eventId, t.profileId] }),
+    index("event_attendance_event_status_idx").on(t.eventId, t.status),
+    index("event_attendance_profile_idx").on(t.profileId),
+  ],
 ).enableRLS();

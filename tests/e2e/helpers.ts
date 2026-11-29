@@ -43,12 +43,28 @@ export async function signInAs(
   return user;
 }
 
+/** Inserts an already-published event (skips the moderation UI, which events.spec.ts covers). */
+export async function insertPublishedEvent(creatorId: string, title: string): Promise<{ id: string; slug: string }> {
+  const shortId = Math.random().toString(36).slice(2, 10);
+  const slug = `e2e-${shortId}`;
+  const start = new Date(Date.now() + 5 * 86_400_000).toISOString();
+  const [row] = await sql`insert into events (short_id, slug, creator_id, url, canonical_url, title, starts_at, timezone, status, published_at, show_attribution)
+    values (${shortId}, ${slug}, ${creatorId}, ${"https://example.com/" + shortId}, ${"https://example.com/" + shortId}, ${title}, ${start}, 'Asia/Manila', 'published', now(), false) returning id`;
+  return { id: row.id as string, slug };
+}
+
 export async function cleanup(titlePrefix: string) {
   const ev = await sql`select id from events where title like ${titlePrefix + "%"}`;
   const ids = ev.map((e) => e.id as string);
   if (ids.length) {
     await sql`delete from audit_logs where entity_id = any(${ids})`;
     await sql`delete from events where id = any(${ids})`;
+  }
+  // Avatar files live in Storage, not the database.
+  for (const id of created) {
+    const bucket = admin.storage.from("avatars");
+    const { data: files } = await bucket.list(id);
+    if (files?.length) await bucket.remove(files.map((f) => `${id}/${f.name}`));
   }
   if (created.length) {
     await sql`delete from audit_logs where actor_id = any(${created}::uuid[])`;

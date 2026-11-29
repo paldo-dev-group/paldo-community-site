@@ -289,7 +289,7 @@ The profile page also shows events the member shared, events they're going to (u
 
 - Matching is on the parsed hostname (exact, `www.`, or an approved subdomain pattern), never on substrings, so `github.com.evil.example` is not detected as GitHub.
 - Validation: HTTPS only (HTTP upgraded or rejected), max 300 chars, no credentials in URLs, no `javascript:`/`data:` schemes. Duplicate URLs rejected.
-- Links render with `rel="me nofollow noopener ugc"`.
+- Links render with `rel="nofollow noopener noreferrer ugc"` (changed from `me ...` after the Slice 2 security review: `me` is an identity-verification signal, and `noreferrer` keeps the member-only profile address out of the Referer). Each link also shows its real hostname so a friendly label cannot hide the destination.
 - Icons: brand icons from a maintained icon set (e.g. Simple Icons) bundled locally, with a generic link icon as fallback. Some brands (e.g. LinkedIn) have been removed from Simple Icons at the owner's request, so verify each icon's availability and the brand's usage guidelines at implementation. Adding the icon package needs dependency approval.
 
 ### 9.4 Profile photo upload

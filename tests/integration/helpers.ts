@@ -70,6 +70,12 @@ export class Fixture {
       await db.delete(events).where(inArray(events.id, this.eventIds)); // cascades jobs, reviews, revisions
     }
     // Events created directly by users (not tracked) must go before their creators.
+    // Avatar files live in Storage, not the database: remove anything the tests uploaded.
+    for (const id of this.userIds) {
+      const bucket = admin.storage.from("avatars");
+      const { data: files } = await bucket.list(id);
+      if (files?.length) await bucket.remove(files.map((f) => `${id}/${f.name}`));
+    }
     if (this.userIds.length) {
       const stray = await db.select({ id: events.id }).from(events).where(inArray(events.creatorId, this.userIds));
       if (stray.length) {

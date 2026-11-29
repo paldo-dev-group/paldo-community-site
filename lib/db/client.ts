@@ -12,7 +12,9 @@ const globalForDb = globalThis as unknown as {
 function getClient() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
-  return postgres(url, { prepare: false, max: 10 });
+  // DB_POOL_MAX lets tests and small poolers use fewer connections (Supabase session-mode pooler allows 15 clients).
+  const max = Number(process.env.DB_POOL_MAX) || 10;
+  return postgres(url, { prepare: false, max });
 }
 
 const client = globalForDb.pgClient ?? getClient();

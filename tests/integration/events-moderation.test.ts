@@ -377,7 +377,7 @@ describe("public key is locked out (deny-all)", () => {
   const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     auth: { persistSession: false },
   });
-  const tables = ["profiles", "events", "event_revisions", "event_reviews", "announcement_destinations", "announcement_jobs", "audit_logs"];
+  const tables = ["profiles", "events", "event_revisions", "event_reviews", "announcement_destinations", "announcement_jobs", "audit_logs", "event_link_clicks", "profile_social_links", "event_attendance"];
 
   it.each(tables)("cannot read or write %s", async (t) => {
     const read = await anon.from(t).select("*").limit(1);
