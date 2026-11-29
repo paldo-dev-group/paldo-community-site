@@ -7,9 +7,9 @@ import { shareLockKey } from "@/lib/accounts/lock";
 import { writeAudit } from "@/lib/audit/log";
 import type { Profile } from "@/lib/auth/session";
 import { ConflictError, transitionEvent } from "@/lib/events/service";
-import { deleteAvatarFiles } from "@/lib/profiles/service";
-import { removeRecapFiles } from "@/lib/recaps/service";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { AVATAR_BUCKET } from "@/lib/media/avatar";
+import { RECAP_BUCKET } from "@/lib/media/recap";
+import { enqueueCleanup, runCleanupTasks } from "./cleanup";
 import { cleanText } from "@/lib/validation/event";
 
 export type AccountError =
@@ -83,8 +83,6 @@ export function reinstateAccount(actor: Profile, targetId: string): Promise<Acco
  * personal on it is cleared. Files and the sign-in account are removed after the database change commits.
  */
 export async function deleteOwnAccount(actor: Profile): Promise<AccountResult> {
-  let avatarPath: string | null = null;
-  let recapPaths: string[] = [];
   try {
     const result = await db.transaction(async (tx): Promise<AccountResult> => {
       // Wait for any share this member has in flight (it takes the same lock), so no event can appear after we read their list.
@@ -103,11 +101,11 @@ export async function deleteOwnAccount(actor: Profile): Promise<AccountResult> {
         .orderBy(profiles.id)
         .for("update");
       const me = locked.find((r) => r.id === actor.id);
-      if (!me || me.status !== "active") return { ok: false, error: "forbidden" };
+      if (!me || me.status === "deleted") return { ok: false, error: "forbidden" }; // active or suspended members may leave
       if (me.role === "admin" && !locked.some((r) => r.id !== actor.id && r.role === "admin" && r.status === "active")) {
         return { ok: false, error: "last_admin" };
       }
-      avatarPath = me.avatarPath;
+      const avatarPath = me.avatarPath;
 
       // Recap photos: remember the files, then remove the rows (photos go with their posts).
       const myPosts = await tx.select({ id: recapPosts.id }).from(recapPosts).where(eq(recapPosts.authorId, actor.id));
@@ -116,7 +114,7 @@ export async function deleteOwnAccount(actor: Profile): Promise<AccountResult> {
         ? await tx.select({ id: recapPhotos.id, storagePath: recapPhotos.storagePath, thumbPath: recapPhotos.thumbPath })
             .from(recapPhotos).where(inArray(recapPhotos.postId, postIds))
         : [];
-      recapPaths = photos.flatMap((p) => [p.storagePath, p.thumbPath]);
+      const recapPaths = photos.flatMap((p) => [p.storagePath, p.thumbPath]);
 
       // Reports they filed, and reports about what they posted (the content is going away).
       const aboutMine = [
@@ -152,6 +150,12 @@ export async function deleteOwnAccount(actor: Profile): Promise<AccountResult> {
         accountStatus: "deleted", updatedAt: new Date(),
       }).where(eq(profiles.id, actor.id));
       await writeAudit(tx, { actorId: actor.id, action: "account.deleted", entityType: "profile", entityId: actor.id });
+      // What must be removed after this commit is recorded in the same transaction, so a crash can't lose it.
+      await enqueueCleanup(tx, [
+        ...recapPaths.map((path) => ({ kind: "storage" as const, bucket: RECAP_BUCKET, path })),
+        ...(avatarPath ? [`${avatarPath}-512.webp`, `${avatarPath}-128.webp`].map((path) => ({ kind: "storage" as const, bucket: AVATAR_BUCKET, path })) : []),
+        { kind: "auth_user" as const, userId: actor.id },
+      ]);
       return { ok: true };
     });
     if (!result.ok) return result;
@@ -160,11 +164,12 @@ export async function deleteOwnAccount(actor: Profile): Promise<AccountResult> {
     throw e;
   }
 
-  // After the commit: files and the sign-in account. A failure here leaves unreachable orphans, never visible data,
-  // because the profile is already anonymised and marked deleted (so the member can't act or sign in to anything).
-  await removeRecapFiles(recapPaths);
-  await deleteAvatarFiles(avatarPath);
-  const { error } = await createSupabaseAdminClient().auth.admin.deleteUser(actor.id, true);
-  if (error) console.error("sign-in account cleanup failed", error.message);
+  // After the commit: run the queued removals now. Anything that fails stays queued and is retried from the
+  // admin members page, so the member's data is already gone either way and nothing is lost to a crash here.
+  try {
+    await runCleanupTasks();
+  } catch (e) {
+    console.error("cleanup run failed", e instanceof Error ? e.message : "unknown");
+  }
   return { ok: true };
 }

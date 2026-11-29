@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { slidingEstimate } from "@/lib/rate-limit/estimate";
 import { assertDevProject, assertProductionEnv, devProjectProblems, productionEnvProblems, supabaseProjectRef } from "@/lib/env";
 
 const prod = {
@@ -94,5 +95,18 @@ describe("dev project guard", () => {
     expect(devProjectProblems({ ...dev, DATABASE_URL: "not a url" }).join()).toMatch(/could not be parsed/);
     expect(devProjectProblems({ ...dev, DATABASE_URL: "postgresql://u:p@localhost:5432/x" }).join()).toMatch(/DATABASE_URL is local/);
     expect(devProjectProblems({ APP_ENV: "development", NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321", DATABASE_URL: prodDb }).join()).toMatch(/is local but DATABASE_URL is not/);
+  });
+});
+
+describe("slidingEstimate", () => {
+  it("weights the previous window by how much of it is still inside the last window", () => {
+    expect(slidingEstimate(10, 0, 0)).toBe(10); // just after a boundary: the whole previous window still counts
+    expect(slidingEstimate(10, 0, 0.5)).toBe(5);
+    expect(slidingEstimate(10, 0, 1)).toBe(0);
+    expect(slidingEstimate(10, 4, 0.75)).toBe(6.5);
+  });
+  it("clamps nonsense fractions", () => {
+    expect(slidingEstimate(10, 1, -3)).toBe(11);
+    expect(slidingEstimate(10, 1, 9)).toBe(1);
   });
 });

@@ -285,6 +285,27 @@ export const eventLinkClicks = pgTable(
   (t) => [primaryKey({ columns: [t.eventId, t.day] })],
 ).enableRLS();
 
+// ---------- deferred cleanup (files and sign-in accounts that must go after a deletion commits) ----------
+
+export const cleanupTasks = pgTable(
+  "cleanup_tasks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind").notNull(), // "storage" | "auth_user"
+    bucket: text("bucket"),
+    path: text("path"),
+    userId: uuid("user_id"), // the sign-in account to remove (no FK: it lives in auth.users)
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    check("cleanup_tasks_kind", sql`${t.kind} in ('storage', 'auth_user')`),
+    check("cleanup_tasks_shape", sql`(${t.kind} = 'storage' and ${t.bucket} is not null and ${t.path} is not null) or (${t.kind} = 'auth_user' and ${t.userId} is not null)`),
+    index("cleanup_tasks_created_idx").on(t.createdAt),
+  ],
+).enableRLS();
+
 // ---------- per-member rate limits (fixed windows; no IP addresses stored) ----------
 
 export const rateLimits = pgTable(

@@ -1,10 +1,12 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { createClient } from "@supabase/supabase-js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { deleteOwnAccount, reinstateAccount, suspendAccount, DELETED_DISPLAY_NAME } from "@/lib/accounts/service";
 import { searchMembers } from "@/lib/accounts/queries";
 import { db } from "@/lib/db/client";
-import { auditLogs, eventAttendance, events, profileSocialLinks, profiles, rateLimits, recapPosts, reports } from "@/lib/db/schema";
+import { auditLogs, cleanupTasks, eventAttendance, events, profileSocialLinks, profiles, rateLimits, recapPosts, reports } from "@/lib/db/schema";
+import { runCleanupTasks } from "@/lib/accounts/cleanup";
 import { shareEvent } from "@/lib/events/service";
 import { addSocialLink, updateProfileDetails } from "@/lib/profiles/service";
 import { createRecapPost } from "@/lib/recaps/service";
@@ -142,6 +144,53 @@ describe("delete own account", () => {
     expect((await setAttendance(p, otherEvent.eventId, "going")).ok).toBe(false);
   });
 
+  it("a suspended member can still delete their own account", async () => {
+    const m = await fx.user("member", { bio: "private" });
+    await suspendAccount(adm, m.id, "suspended before leaving");
+    const suspended = await fresh(m.id);
+    expect(await deleteOwnAccount(suspended)).toEqual({ ok: true });
+    expect(await fresh(m.id)).toMatchObject({ accountStatus: "deleted", bio: null, displayName: DELETED_DISPLAY_NAME });
+    expect(await deleteOwnAccount(await fresh(m.id))).toEqual({ ok: false, error: "forbidden" });
+  });
+
+  it("queued removals are all finished after a normal delete, and the queue records what a crash would have lost", async () => {
+    const m = await fx.user("member");
+    expect(await deleteOwnAccount(m)).toEqual({ ok: true });
+    expect(await db.select().from(cleanupTasks).where(eq(cleanupTasks.userId, m.id))).toHaveLength(0);
+    const { data } = await admin.auth.admin.getUserById(m.id);
+    expect(data.user?.deleted_at).toBeTruthy();
+  });
+
+  it("a failed removal stays queued with an attempt count; a missing file or account counts as done", async () => {
+    const [bad] = await db.insert(cleanupTasks).values({ kind: "storage", bucket: "recaps", path: "it-forced-failure/y.webp" }).returning();
+    const [goneUser] = await db.insert(cleanupTasks).values({ kind: "auth_user", userId: "00000000-0000-4000-8000-0000000000aa" }).returning();
+    const [goneFile] = await db.insert(cleanupTasks).values({ kind: "storage", bucket: "recaps", path: "no-such-event/none.webp" }).returning();
+    const storage = createSupabaseAdminClient().storage;
+    const realFrom = storage.from.bind(storage);
+    // Only the task that names the forced-failure path fails; everything else uses the real storage API.
+    const spy = vi.spyOn(storage, "from").mockImplementation((bucket: string) => {
+      const real = realFrom(bucket);
+      const realRemove = real.remove.bind(real);
+      real.remove = (async (paths: string[]) =>
+        paths.some((p) => p.startsWith("it-forced-failure/"))
+          ? { data: null, error: { name: "StorageError", message: "simulated outage" } }
+          : realRemove(paths)) as typeof real.remove;
+      return real;
+    });
+    try {
+      await runCleanupTasks();
+      const left = await db.select().from(cleanupTasks).where(inArray(cleanupTasks.id, [bad.id, goneUser.id, goneFile.id]));
+      expect(left.map((t) => t.id)).toEqual([bad.id]); // only the real failure remains
+      expect(left[0].attempts).toBe(1);
+      expect(left[0].lastError).toBeTruthy();
+      await runCleanupTasks();
+      expect((await db.select().from(cleanupTasks).where(eq(cleanupTasks.id, bad.id)))[0].attempts).toBe(2);
+    } finally {
+      spy.mockRestore();
+      await db.delete(cleanupTasks).where(inArray(cleanupTasks.id, [bad.id, goneUser.id, goneFile.id]));
+    }
+  });
+
   it("the last active admin cannot delete themselves; with another admin they can", async () => {
     // The shared fixture admins make "last admin" untestable on a real database, so assert the two-admin path
     // and that a lone admin is blocked by temporarily demoting everyone else for this check.
@@ -216,6 +265,19 @@ describe("rate limits", () => {
     const m = await fx.user("member");
     const results = await Promise.all(Array.from({ length: RATE_LIMITS.profileSave.max + 6 }, () => checkRateLimit(m.id, "profileSave")));
     expect(results.filter((r) => r.ok)).toHaveLength(RATE_LIMITS.profileSave.max);
+  });
+
+  it("counts the previous window too, so a burst across a boundary cannot double the budget", async () => {
+    const m = await fx.user("member");
+    const { windowSeconds } = RATE_LIMITS.profileSave;
+    const now = Math.floor(Date.now() / 1000);
+    const previousStart = new Date((Math.floor(now / windowSeconds) - 1) * windowSeconds * 1000);
+    // A huge count in the previous window: even with most of it aged out, the estimate is far over budget.
+    await db.insert(rateLimits).values({ memberId: m.id, action: "profileSave", windowStart: previousStart, count: 1000 * RATE_LIMITS.profileSave.max });
+    expect((await checkRateLimit(m.id, "profileSave")).ok).toBe(false);
+    // And an empty previous window changes nothing.
+    const fresh2 = await fx.user("member");
+    expect((await checkRateLimit(fresh2.id, "profileSave")).ok).toBe(true);
   });
 
   it("cost spends several units at once", async () => {

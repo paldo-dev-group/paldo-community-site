@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { runCleanupTasks } from "@/lib/accounts/cleanup";
 import { reinstateAccount, suspendAccount } from "@/lib/accounts/service";
 import { requireRole } from "@/lib/auth/session";
 
@@ -28,4 +29,10 @@ export async function reinstateMemberAction(fd: FormData): Promise<void> {
   const memberId = id.safeParse(text(fd.get("memberId")));
   if (!memberId.success) redirect("/moderation/members?msg=error:not_found");
   finish(await reinstateAccount(actor, memberId.data), "member_reinstated");
+}
+
+export async function runCleanupAction(): Promise<void> {
+  await requireRole("admin");
+  const r = await runCleanupTasks();
+  redirect(`/moderation/members?msg=${r.failed > 0 ? "error:cleanup_failed" : "cleanup_done"}`);
 }
