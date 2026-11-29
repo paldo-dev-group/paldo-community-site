@@ -15,6 +15,10 @@ export default function EventsPage({ searchParams }: { searchParams: SP }) {
   return (
     <main className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold tracking-tight">Events</h1>
+      <p className="text-sm text-muted-foreground">
+        Want these in your calendar?{" "}
+        <a href="/calendar.ics" className="underline underline-offset-2">Subscribe to the calendar feed</a>.
+      </p>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading events…</p>}>
         <Results searchParams={searchParams} />
       </Suspense>
@@ -60,7 +64,7 @@ async function Results({ searchParams }: { searchParams: SP }) {
       </nav>
       {events.length === 0
         ? <EmptyState title={q || format ? "No events match your search" : `No ${when} events`} />
-        : <ul className="flex flex-col gap-3">{events.map((e) => <EventCard key={e.id} event={e} />)}</ul>}
+        : <ul className="flex flex-col gap-3">{events.map((e) => <EventCard key={e.id} event={e} headingLevel={2} />)}</ul>}
     </>
   );
 }

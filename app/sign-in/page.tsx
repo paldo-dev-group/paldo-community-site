@@ -21,7 +21,7 @@ export default function SignInPage({
     <main className="mx-auto flex min-h-dvh max-w-md items-center px-4">
       <Card className="w-full">
         <CardHeader>
-          <CardTitle>Join Paldo Developers Group</CardTitle>
+          <CardTitle><h1>Join Paldo Developers Group</h1></CardTitle>
           <CardDescription>Sign in to share events and see who&apos;s going.</CardDescription>
         </CardHeader>
         <CardContent>

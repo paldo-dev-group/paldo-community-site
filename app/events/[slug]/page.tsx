@@ -6,7 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentProfile } from "@/lib/auth/session";
 import { FORMAT_LABEL, STATUS_LABEL, formatEventWhen, hostnameOf, isPast } from "@/lib/events/present";
+import { eventJsonLd, serializeJsonLd } from "@/lib/events/jsonld";
 import { getEventBySlug } from "@/lib/events/queries";
+import { eventUrl } from "@/lib/site";
 import { AttendancePanel } from "./attendance";
 import { RecapSection } from "./recaps";
 import { Notice } from "@/components/site/notice";
@@ -46,6 +48,13 @@ async function EventDetail({ params, searchParams }: Props) {
   const cancelled = event.status === "cancelled";
   return (
     <article className="flex flex-col gap-4">
+      {/* Structured data only for public events (never for a private preview). */}
+      {!event.viewerCanSeeNonPublic && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(eventJsonLd(event, eventUrl(event.slug))) }}
+        />
+      )}
       {event.viewerCanSeeNonPublic && (
         <p role="status" className="rounded-md border bg-muted p-3 text-sm">
           Only you and moderators can see this page. Status: <strong>{STATUS_LABEL[event.status]}</strong>.
@@ -86,6 +95,12 @@ async function EventDetail({ params, searchParams }: Props) {
             Opens {hostnameOf(event.url)} in a new tab. Paldo is not the organizer unless tagged.
           </span>
         </div>
+      )}
+
+      {!event.viewerCanSeeNonPublic && (
+        <p className="text-sm">
+          <a href={`/events/${event.slug}/calendar.ics`} className="underline underline-offset-2">Add to calendar (.ics)</a>
+        </p>
       )}
 
       {event.status !== "cancelled" && !event.viewerCanSeeNonPublic && (

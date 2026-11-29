@@ -1,7 +1,7 @@
 // Creates (or updates) the storage buckets. Run: pnpm db:storage
 // Dev/staging only; refuses production. Files are processed WebP only.
 //  - avatars: public, 1 MB max
-//  - recaps:  PRIVATE (served only through short-lived signed links), 3 MB max
+//  - recaps:  PRIVATE (served only through short-lived signed links), 5 MB max
 import { config } from "dotenv";
 config({ path: ".env.local" });
 

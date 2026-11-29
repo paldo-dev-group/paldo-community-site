@@ -70,7 +70,11 @@ export function OnboardingForm({
       <div className="flex flex-col gap-1.5">
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" name="acceptGuidelines" className="mt-1" />
-          <span>I agree to follow the community guidelines.</span>
+          <span>
+            I agree to follow the{" "}
+            <a href="/guidelines" target="_blank" rel="noopener" className="underline underline-offset-2">community guidelines</a>
+            {" "}(opens in a new tab).
+          </span>
         </label>
         {e.acceptGuidelines && (
           <p role="alert" className="text-sm text-destructive">
