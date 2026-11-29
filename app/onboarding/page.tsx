@@ -16,7 +16,7 @@ export default function OnboardingPage({
     <main className="mx-auto flex min-h-dvh max-w-md items-center px-4">
       <Card className="w-full">
         <CardHeader>
-          <CardTitle>Welcome to Paldo</CardTitle>
+          <CardTitle><h1>Welcome to Paldo</h1></CardTitle>
           <CardDescription>Pick how you&apos;ll appear to other members.</CardDescription>
         </CardHeader>
         <CardContent>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
 import "./globals.css";
 
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <a href="#main" className="sr-only focus:not-sr-only focus:p-2">Skip to content</a>
         <SiteHeader />
         <div id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">{children}</div>
+        <SiteFooter />
       </body>
     </html>
   );

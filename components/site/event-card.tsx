@@ -3,8 +3,10 @@ import { Badge } from "@/components/ui/badge";
 import { FORMAT_LABEL, formatEventWhen, hostnameOf } from "@/lib/events/present";
 import type { PublicEvent } from "@/lib/events/queries";
 
-export function EventCard({ event }: { event: PublicEvent }) {
+/** `headingLevel` follows the page: 3 under an h2 section (home), 2 directly under the page h1 (events list). */
+export function EventCard({ event, headingLevel = 3 }: { event: PublicEvent; headingLevel?: 2 | 3 }) {
   const cancelled = event.status === "cancelled";
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
     <li>
       <Link
@@ -12,7 +14,7 @@ export function EventCard({ event }: { event: PublicEvent }) {
         className="block rounded-lg border bg-card p-4 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className={`text-base font-semibold ${cancelled ? "line-through" : ""}`}>{event.title}</h3>
+          <Heading className={`text-base font-semibold ${cancelled ? "line-through" : ""}`}>{event.title}</Heading>
           {cancelled && <Badge variant="destructive">Cancelled</Badge>}
           {event.format && <Badge variant="secondary">{FORMAT_LABEL[event.format]}</Badge>}
           {event.isPaldoOrganized && <Badge>Paldo</Badge>}

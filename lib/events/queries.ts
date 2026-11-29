@@ -20,6 +20,8 @@ export type PublicListParams = {
   when?: "upcoming" | "past";
   q?: string;
   format?: "online" | "in_person" | "hybrid";
+  /** Upcoming only: also return cancelled events (calendar feeds need them to cancel a stale entry). */
+  includeCancelled?: boolean;
   limit?: number;
   now?: Date;
 };
@@ -38,7 +40,7 @@ export async function listPublicEvents(p: PublicListParams = {}): Promise<Public
     .innerJoin(profiles, eq(events.creatorId, profiles.id))
     .where(
       and(
-        past ? inArray(events.status, [...PUBLIC_STATUSES]) : eq(events.status, "published"),
+        past || p.includeCancelled ? inArray(events.status, [...PUBLIC_STATUSES]) : eq(events.status, "published"),
         past ? lte(endExpr, nowSql) : gt(endExpr, nowSql),
         p.format ? eq(events.format, p.format) : undefined,
         p.q?.trim() ? ilike(events.title, `%${escapeLike(p.q.trim())}%`) : undefined,
