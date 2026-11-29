@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { requireProfile } from "@/lib/auth/session";
 import { STATUS_LABEL, STATUS_TONE, formatEventWhen } from "@/lib/events/present";
 import { listMyEvents } from "@/lib/events/queries";
+import { listCancelledGoing } from "@/lib/attendance/service";
 import { cancelAction, withdrawAction } from "./actions";
 
 export const metadata = { title: "My events" };
@@ -34,7 +35,7 @@ async function MyEvents({ searchParams }: { searchParams: SP }) {
   await connection();
   const profile = await requireProfile();
   const sp = await searchParams;
-  const events = await listMyEvents(profile.id);
+  const [events, cancelledGoing] = await Promise.all([listMyEvents(profile.id), listCancelledGoing(profile.id)]);
   const edited = typeof sp.edited === "string" ? NOTICE[sp.edited] : undefined;
 
   return (
@@ -46,6 +47,15 @@ async function MyEvents({ searchParams }: { searchParams: SP }) {
         </p>
       )}
       {edited && <p role="status" className="rounded-md border bg-muted p-3 text-sm">{edited}</p>}
+
+      {cancelledGoing.length > 0 && (
+        <section aria-labelledby="cancelled-going" role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
+          <h2 id="cancelled-going" className="font-semibold">Cancelled events you were going to</h2>
+          <ul className="mt-1 list-disc pl-5">
+            {cancelledGoing.map((e) => <li key={e.id}><Link href={`/events/${e.slug}`} className="underline">{e.title}</Link> ({formatEventWhen(e.startsAt, null, e.timezone)})</li>)}
+          </ul>
+        </section>
+      )}
 
       {events.length === 0 ? (
         <EmptyState title="You haven't shared an event yet">

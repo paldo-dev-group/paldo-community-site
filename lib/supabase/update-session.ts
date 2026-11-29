@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // it is NOT an authorization boundary. Every Server Action and page re-checks
 // auth itself (see lib/auth/session.ts).
 
-const SIGNED_IN_ONLY_PREFIXES = ["/share", "/my-events", "/onboarding", "/moderation"];
+const SIGNED_IN_ONLY_PREFIXES = ["/share", "/my-events", "/onboarding", "/moderation", "/settings"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });

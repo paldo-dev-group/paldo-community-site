@@ -10,7 +10,7 @@ test.beforeAll(async () => {
   const d = await sql`select id from announcement_destinations where environment = ${env} and enabled limit 1`;
   if (d.length === 0) test.skip(true, "run `pnpm db:seed` first");
 });
-test.afterAll(async () => { await cleanup(PREFIX); await sql.end(); });
+test.afterAll(async () => { await cleanup(PREFIX); });
 
 function futureLocal(days: number) {
   const d = new Date(Date.now() + days * 86_400_000);

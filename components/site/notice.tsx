@@ -9,6 +9,9 @@ const OK: Record<string, string> = {
   cancelled: "Event marked as cancelled.",
   posted: "Marked as posted.",
   skipped: "Announcement skipped.",
+  avatar_saved: "Photo updated.",
+  avatar_removed: "Photo removed.",
+  link_removed: "Link removed.",
 };
 
 const ERR: Record<string, string> = {
@@ -21,6 +24,13 @@ const ERR: Record<string, string> = {
   reason_required: "Please add a short reason (at least 3 characters).",
   not_pending: "That announcement was already handled.",
   invalid: "Something was wrong with the request.",
+  not_open: "This event has ended or is no longer open for answers.",
+  avatar_empty: "Choose a photo to upload.",
+  avatar_too_large: "That photo is larger than 5 MB.",
+  avatar_bad_type: "Please upload a JPEG, PNG or WebP image.",
+  avatar_too_small: "That photo is too small. Use one at least 64 pixels wide and tall.",
+  avatar_unreadable: "We couldn't read that image. Try a different one.",
+  avatar_storage: "We couldn't save your photo. Please try again.",
 };
 
 export function Notice({ msg }: { msg?: string }) {

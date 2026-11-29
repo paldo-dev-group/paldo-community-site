@@ -39,6 +39,7 @@ async function AuthNav() {
     <>
       <Link href="/share" className={link}>Share an event</Link>
       <Link href="/my-events" className={link}>My events</Link>
+      <Link href="/settings/profile" className={link}>Profile</Link>
       {moderator && (
         <>
           <Link href="/moderation" className={link}>
