@@ -39,7 +39,8 @@ async function Settings({ searchParams }: { searchParams: SP }) {
       <Notice msg={typeof sp.msg === "string" ? sp.msg : undefined} />
       <p className="text-sm">
         <Link href={`/members/${profile.username}`} className="underline">View your profile</Link>
-        <span className="text-muted-foreground"> · @{profile.username}</span>
+        <span className="text-muted-foreground"> · @{profile.username} · </span>
+        <Link href="/settings/account" className="underline">Account and deletion</Link>
       </p>
 
       <section aria-labelledby="photo" className="flex flex-col gap-3">

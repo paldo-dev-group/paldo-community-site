@@ -1,4 +1,10 @@
 import type { Instrumentation } from "next";
+import { assertProductionEnv } from "@/lib/env";
+
+/** Runs once when the server starts. A production server with missing or inconsistent settings must not start. */
+export function register() {
+  assertProductionEnv();
+}
 
 /**
  * Server error tracking without a third-party service: one structured log line per failed request.

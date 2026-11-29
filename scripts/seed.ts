@@ -7,8 +7,9 @@ async function main() {
   const { announcementDestinations } = await import("../lib/db/schema");
   const { and, eq } = await import("drizzle-orm");
 
+  const { assertDevProject } = await import("../lib/env");
+  assertDevProject(process.env, "Seeding");
   const env = process.env.APP_ENV ?? "development";
-  if (env === "production") throw new Error("Refusing to seed the production environment.");
 
   const existing = await db.select({ id: announcementDestinations.id }).from(announcementDestinations)
     .where(and(eq(announcementDestinations.label, "Paldo Events (test group)"), eq(announcementDestinations.environment, env)));

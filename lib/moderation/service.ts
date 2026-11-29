@@ -146,9 +146,10 @@ export function cancelEvent(actor: Profile, eventId: string, reason?: string): P
 export function approveRevision(
   actor: Profile,
   revisionId: string,
-  opts: { announcement: AnnouncementDecision },
+  opts: { announcement: AnnouncementDecision; now?: Date },
 ): Promise<ModerationResult> {
   if (!isModerator(actor)) return Promise.resolve({ ok: false, error: "forbidden" });
+  const now = opts.now ?? new Date();
   return run(() => db.transaction(async (tx): Promise<ModerationResult> => {
     // Lock order is always event first, then revision (same as editEvent), so the two can't deadlock.
     const [peek] = await tx.select({ eventId: eventRevisions.eventId }).from(eventRevisions).where(eq(eventRevisions.id, revisionId));
@@ -170,6 +171,11 @@ export function approveRevision(
       endsAt: p.endsAt ? new Date(p.endsAt) : null, timezone: p.timezone, format: p.format, location: p.location,
       ...(p.note !== undefined ? { note: p.note } : {}),
     };
+    // A new start time must still be in the future (same rule as approving a new event). Edits that keep the
+    // start (a note or location fix on an event that already began) stay allowed.
+    if (applied.startsAt.getTime() !== event.startsAt.getTime() && applied.startsAt.getTime() <= now.getTime()) {
+      return { ok: false, error: "event_started" };
+    }
     await tx.update(events).set({ ...applied, currentRevision: rev.revision, updatedAt: new Date() }).where(eq(events.id, event.id));
     await tx.update(eventRevisions).set({ status: "approved", reviewerId: actor.id, reviewedAt: new Date() }).where(eq(eventRevisions.id, rev.id));
     await writeAudit(tx, { actorId: actor.id, action: "event.revision_approved", entityType: "event_revision", entityId: rev.id, metadata: { event: event.id, revision: rev.revision } });

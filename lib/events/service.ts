@@ -1,3 +1,5 @@
+import { checkRateLimit } from "@/lib/rate-limit";
+import { lockActiveProfile, shareLockKey } from "@/lib/accounts/lock";
 import { and, count, eq, gte, inArray, lte, max, ne, notInArray, or, sql } from "drizzle-orm";
 import { writeAudit } from "@/lib/audit/log";
 import { hasRole } from "@/lib/auth/roles";
@@ -152,7 +154,7 @@ export async function insertEvent(
 
 export type ShareEventResult =
   | { ok: true; eventId: string; slug: string; duplicates: DuplicateMatch[] }
-  | { ok: false; error: "forbidden" | "pending_limit" | "daily_limit" };
+  | { ok: false; error: "forbidden" | "pending_limit" | "daily_limit" | "rate_limited" };
 
 /** New shares always start as pending_review. Publishing is a moderation action. */
 export async function shareEvent(
@@ -161,10 +163,12 @@ export async function shareEvent(
   now: Date = new Date(),
 ): Promise<ShareEventResult> {
   if (!isActive(actor)) return { ok: false, error: "forbidden" };
+  if (!(await checkRateLimit(actor.id, "shareEvent")).ok) return { ok: false, error: "rate_limited" };
 
   return db.transaction(async (tx) => {
     // Serialize one member's shares so the limits below can't be raced past.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`share:${actor.id}`}))`);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${shareLockKey(actor.id)}))`);
+    if (!(await lockActiveProfile(tx, actor.id))) return { ok: false as const, error: "forbidden" as const };
 
     const [{ pending }] = await tx
       .select({ pending: count() })
@@ -189,15 +193,17 @@ export async function shareEvent(
 
 export type SimpleResult =
   | { ok: true }
-  | { ok: false; error: "not_found" | "forbidden" | "wrong_status" | "conflict" };
+  | { ok: false; error: "not_found" | "forbidden" | "wrong_status" | "conflict" | "rate_limited" };
 
 export async function withdrawEvent(actor: Profile, eventId: string): Promise<SimpleResult> {
   if (!isActive(actor)) return { ok: false, error: "forbidden" };
+  if (!(await checkRateLimit(actor.id, "eventEdit")).ok) return { ok: false, error: "rate_limited" };
   try {
     return await db.transaction(async (tx) => {
       const event = await lockEvent(tx, eventId);
       if (!event) return { ok: false as const, error: "not_found" as const };
       if (event.creatorId !== actor.id) return { ok: false as const, error: "forbidden" as const };
+      if (!(await lockActiveProfile(tx, actor.id))) return { ok: false as const, error: "forbidden" as const };
       if (event.status !== "pending_review") return { ok: false as const, error: "wrong_status" as const };
       await transitionEvent(tx, event, "withdrawn", { actorId: actor.id, action: "event.withdrawn" });
       return { ok: true as const };
@@ -212,7 +218,7 @@ export async function withdrawEvent(actor: Profile, eventId: string): Promise<Si
 
 export type EditEventResult =
   | { ok: true; outcome: "updated" | "resubmitted" | "revision_created"; duplicates: DuplicateMatch[] }
-  | { ok: false; error: "not_found" | "forbidden" | "not_editable" | "start_in_past" | "revision_pending" | "conflict" };
+  | { ok: false; error: "not_found" | "forbidden" | "not_editable" | "start_in_past" | "revision_pending" | "conflict" | "rate_limited" };
 
 function fieldsOf(e: ParsedEvent) {
   return {
@@ -235,6 +241,7 @@ export async function editEvent(
   now: Date = new Date(),
 ): Promise<EditEventResult> {
   if (!isActive(actor)) return { ok: false, error: "forbidden" };
+  if (!(await checkRateLimit(actor.id, "eventEdit")).ok) return { ok: false, error: "rate_limited" };
 
   try {
     return await db.transaction(async (tx): Promise<EditEventResult> => {
@@ -244,6 +251,7 @@ export async function editEvent(
       const isOwner = event.creatorId === actor.id;
       const isModerator = hasRole(actor, "moderator");
       if (!isOwner && !isModerator) return { ok: false, error: "forbidden" };
+      if (!(await lockActiveProfile(tx, actor.id))) return { ok: false, error: "forbidden" };
 
       const changed = changedMaterialFields(event, input);
       if (changed.includes("startsAt") && input.startsAt.getTime() <= now.getTime()) {

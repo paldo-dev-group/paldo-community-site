@@ -287,6 +287,23 @@ describe("edits of published events", () => {
     expect((await statusOf(id)).note).toBe("Reviewed note");
   });
 
+  it("refuses to approve a revision whose new start time has already passed, but still allows one that keeps its start", async () => {
+    const { author, id, original } = await published();
+    const newStart = new Date(Date.now() + 10 * 86_400_000);
+    await editEvent(author, id, fx.event({ url: original.url, canonicalUrl: original.canonicalUrl, title: "Moved", startsAt: newStart, timezone: original.timezone }));
+    const [moved] = await db.select().from(eventRevisions).where(eq(eventRevisions.eventId, id));
+    const later = new Date(newStart.getTime() + 3600_000);
+    expect(await approveRevision(mod, moved.id, { announcement: "none", now: later })).toEqual({ ok: false, error: "event_started" });
+    expect((await statusOf(id)).title).toBe(original.title); // nothing applied, revision still pending
+
+    // Same start as the live event (a note edit): fine even after that start has passed.
+    const second = await published();
+    await editEvent(second.author, second.id, fx.event({ url: second.original.url, canonicalUrl: second.original.canonicalUrl, title: second.original.title, startsAt: second.original.startsAt, timezone: second.original.timezone, note: "Late note" }));
+    const [kept] = await db.select().from(eventRevisions).where(eq(eventRevisions.eventId, second.id));
+    const afterStart = new Date(second.original.startsAt.getTime() + 3600_000);
+    expect((await approveRevision(mod, kept.id, { announcement: "none", now: afterStart })).ok).toBe(true);
+  });
+
   it("applies an approved revision and sends an update, never a second new-event job", async () => {
     const { author, id } = await published();
     await editEvent(author, id, fx.event({ title: "Renamed event" }));

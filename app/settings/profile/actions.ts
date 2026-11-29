@@ -28,14 +28,14 @@ export async function saveProfileAction(_prev: ProfileFormState, fd: FormData): 
   });
   if (!parsed.ok) return { errors: parsed.errors };
   const r = await updateProfileDetails(profile, parsed.data);
-  if (!r.ok) return { message: "Your account can't be edited right now." };
+  if (!r.ok) return { message: r.error === "rate_limited" ? "You're saving a lot. Please wait a few minutes and try again." : "Your account can't be edited right now." };
   refresh(profile.username);
   return { saved: true };
 }
 
 const AVATAR_ERRORS: Record<string, string> = {
   too_large: "avatar_too_large", empty: "avatar_empty", bad_type: "avatar_bad_type", too_small: "avatar_too_small",
-  unreadable: "avatar_unreadable", forbidden: "forbidden", storage_failed: "avatar_storage",
+  unreadable: "avatar_unreadable", forbidden: "forbidden", storage_failed: "avatar_storage", rate_limited: "rate_limited",
 };
 
 export async function uploadAvatarAction(fd: FormData): Promise<void> {
@@ -63,7 +63,8 @@ export async function addLinkAction(_prev: ProfileFormState, fd: FormData): Prom
   if (!r.ok) {
     const message = r.error === "limit" ? "You can add up to 10 links."
       : r.error === "duplicate" ? "You already added that link."
-      : r.error === "invalid" ? (r.message ?? "That link isn't valid.") : "Couldn't add that link.";
+      : r.error === "invalid" ? (r.message ?? "That link isn't valid.")
+      : r.error === "rate_limited" ? "You're changing links a lot. Please wait a few minutes." : "Couldn't add that link.";
     return { errors: { url: [message] } };
   }
   refresh(profile.username);

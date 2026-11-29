@@ -12,6 +12,7 @@ const MESSAGES = {
   forbidden: "Your account can't share events right now.",
   pending_limit: "You already have 3 events waiting for review. Please wait for a moderator to review them.",
   daily_limit: "You've reached today's sharing limit. Try again tomorrow.",
+  rate_limited: "You're sharing a lot. Please wait a while and try again.",
 } as const;
 
 export async function shareEventAction(_prev: EventFormState, fd: FormData): Promise<EventFormState> {

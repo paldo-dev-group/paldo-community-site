@@ -1,3 +1,4 @@
+import { checkRateLimit } from "@/lib/rate-limit";
 import { and, count, eq, inArray, ne } from "drizzle-orm";
 import { writeAudit } from "@/lib/audit/log";
 import { hasRole } from "@/lib/auth/roles";
@@ -14,7 +15,7 @@ export const REPORT_REASON_LABEL: Record<ReportReason, string> = {
 export type ReportTarget = "recap_post" | "recap_photo";
 export const MAX_OPEN_REPORTS_PER_MEMBER = 20;
 
-export type ReportError = "forbidden" | "not_found" | "invalid" | "limit" | "wrong_status";
+export type ReportError = "forbidden" | "not_found" | "invalid" | "limit" | "wrong_status" | "rate_limited";
 export type ReportResult = { ok: true } | { ok: false; error: ReportError };
 
 /** Members flag a recap post or photo. A repeat report on the same item is accepted silently (one open report each). */
@@ -26,6 +27,7 @@ export async function createReport(
   if (!REPORT_REASONS.includes(input.reason)) return { ok: false, error: "invalid" };
   const details = cleanText(input.details ?? "", true);
   if (details.length > 500) return { ok: false, error: "invalid" };
+  if (!(await checkRateLimit(actor.id, "report")).ok) return { ok: false, error: "rate_limited" };
 
   return db.transaction(async (tx): Promise<ReportResult> => {
     // The reporter's own row serialises their reports, so the open-report cap can't be raced.
