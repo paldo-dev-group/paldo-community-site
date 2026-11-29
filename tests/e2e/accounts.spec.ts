@@ -77,3 +77,22 @@ test("an admin suspends and reinstates a member from the members page", async ({
   await expect(mod.getByRole("heading", { level: 1, name: "Members" })).toHaveCount(0);
   expect(adm.id).toBeTruthy();
 });
+
+test("a suspended member can still reach the account page and delete their account", async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const me = await signInAs(ctx, "member");
+  await sql`update profiles set account_status = 'suspended' where id = ${me.id}`;
+  const page = await ctx.newPage();
+
+  await page.goto("/settings/profile");
+  await expect(page).toHaveURL(/sign-in/, { timeout: 60_000 }); // the rest of the site stays closed
+  await expect(page.getByRole("link", { name: "your account page" })).toBeVisible();
+
+  await page.goto("/settings/account");
+  await expect(page.getByText("Your account is suspended")).toBeVisible({ timeout: 60_000 });
+  await page.getByLabel(/Type your username/).fill(me.username);
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Your account has been deleted" })).toBeVisible({ timeout: 60_000 });
+  const [row] = await sql`select account_status from profiles where id = ${me.id}`;
+  expect(row.account_status).toBe("deleted");
+});

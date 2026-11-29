@@ -47,6 +47,19 @@ export async function requireProfile(): Promise<Profile> {
   return profile;
 }
 
+/**
+ * Like requireProfile, but also lets a suspended member through. Used only by account deletion, so a member
+ * who is suspended can still exercise their right to leave. Deleted accounts are still turned away.
+ */
+export async function requireProfileOrSuspended(): Promise<Profile> {
+  const user = await getAuthUser();
+  if (!user) redirect("/sign-in");
+  const profile = await getProfileById(user.id);
+  if (!profile) redirect("/onboarding");
+  if (profile.accountStatus === "deleted") redirect("/sign-in?error=account_unavailable");
+  return profile;
+}
+
 /** Same as requireProfile but also enforces a minimum role. */
 export async function requireRole(minimum: Role): Promise<Profile> {
   const profile = await requireProfile();

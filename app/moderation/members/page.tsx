@@ -5,9 +5,10 @@ import { Notice } from "@/components/site/notice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { pendingCleanupCount } from "@/lib/accounts/cleanup";
 import { searchMembers } from "@/lib/accounts/queries";
 import { requireRole } from "@/lib/auth/session";
-import { reinstateMemberAction, suspendMemberAction } from "./actions";
+import { reinstateMemberAction, runCleanupAction, suspendMemberAction } from "./actions";
 
 export const metadata = { title: "Members" };
 
@@ -33,6 +34,7 @@ async function List({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const q = (typeof sp.q === "string" ? sp.q : "").slice(0, 40);
   const rows = await searchMembers(actor, q);
+  const pendingCleanup = await pendingCleanupCount();
   const msg = typeof sp.msg === "string" ? sp.msg : undefined;
 
   return (
@@ -42,6 +44,12 @@ async function List({ searchParams }: { searchParams: SP }) {
         Suspending stops a member from doing anything on the site. Events they already shared stay up, without their name.
         Every change is recorded.
       </p>
+      {pendingCleanup > 0 && (
+        <form action={runCleanupAction} className="flex flex-wrap items-center gap-3 rounded-md border p-3 text-sm">
+          <p>{pendingCleanup} file or sign-in removal{pendingCleanup === 1 ? " is" : "s are"} still waiting after account deletions.</p>
+          <Button type="submit" variant="outline">Run cleanup now</Button>
+        </form>
+      )}
       <form method="get" role="search" className="flex flex-wrap items-center gap-2">
         <label htmlFor="q" className="sr-only">Search members</label>
         <Input id="q" name="q" defaultValue={q} placeholder="Username or name" className="max-w-xs" />

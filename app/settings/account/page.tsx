@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { Notice } from "@/components/site/notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { requireProfile } from "@/lib/auth/session";
+import { requireProfileOrSuspended } from "@/lib/auth/session";
 import { deleteAccountAction } from "./actions";
 
 export const metadata = { title: "Your account" };
@@ -24,11 +24,16 @@ export default function AccountPage({ searchParams }: { searchParams: SP }) {
 
 async function Delete({ searchParams }: { searchParams: SP }) {
   await connection();
-  const profile = await requireProfile();
+  const profile = await requireProfileOrSuspended();
   const sp = await searchParams;
   return (
     <>
       <Notice msg={typeof sp.msg === "string" ? sp.msg : undefined} />
+      {profile.accountStatus === "suspended" && (
+        <p role="status" className="rounded-md border p-3 text-sm">
+          Your account is suspended, so most of the site is closed to you. You can still delete your account here.
+        </p>
+      )}
       <section aria-labelledby="delete" className="flex flex-col gap-3 rounded-lg border border-destructive/40 p-4">
         <h2 id="delete" className="text-lg font-semibold">Delete my account</h2>
         <p>This cannot be undone. When you delete your account:</p>

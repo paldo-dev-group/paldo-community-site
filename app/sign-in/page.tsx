@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -48,6 +49,12 @@ async function SignInButtons({
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
+        </p>
+      )}
+      {params.error === "account_unavailable" && (
+        <p className="text-sm text-muted-foreground">
+          If you are suspended and want your account deleted, you can do that from{" "}
+          <Link href="/settings/account" className="underline">your account page</Link>.
         </p>
       )}
       <form action={signInWithProvider}>

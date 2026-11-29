@@ -22,6 +22,7 @@ const OK: Record<string, string> = {
   report_dismissed: "Report dismissed.",
   member_suspended: "Member suspended.",
   member_reinstated: "Member reinstated.",
+  cleanup_done: "Cleanup finished.",
 };
 
 const ERR: Record<string, string> = {
@@ -33,6 +34,7 @@ const ERR: Record<string, string> = {
   conflict: "This changed after you opened it. Review the latest version, then try again.",
   reason_required: "Please add a short reason (at least 3 characters).",
   rate_limited: "You're doing that a lot. Please wait a few minutes and try again.",
+  cleanup_failed: "Some removals failed again. They stay queued; check the Supabase status and try later.",
   self: "You can't do that to your own account.",
   last_admin: "You are the only admin, so you can't delete your account. Make someone else an admin first.",
   confirm_mismatch: "That doesn't match your username. Nothing was deleted.",

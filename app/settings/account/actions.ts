@@ -2,11 +2,11 @@
 
 import { redirect } from "next/navigation";
 import { deleteOwnAccount } from "@/lib/accounts/service";
-import { requireProfile } from "@/lib/auth/session";
+import { requireProfileOrSuspended } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function deleteAccountAction(fd: FormData): Promise<void> {
-  const profile = await requireProfile();
+  const profile = await requireProfileOrSuspended();
   const typed = String(fd.get("confirm") ?? "").trim().replace(/^@/, "").toLowerCase();
   if (typed !== profile.username) redirect("/settings/account?msg=error:confirm_mismatch");
 
