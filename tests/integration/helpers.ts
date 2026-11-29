@@ -1,0 +1,86 @@
+import { createClient } from "@supabase/supabase-js";
+import { eq, inArray, or } from "drizzle-orm";
+import type { Profile } from "@/lib/auth/session";
+import { db } from "@/lib/db/client";
+import { announcementDestinations, announcementJobs, auditLogs, events, profiles } from "@/lib/db/schema";
+import { parseEventUrl } from "@/lib/events/url";
+import type { ParsedEvent } from "@/lib/validation/event";
+
+const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
+const rand = () => Math.random().toString(36).slice(2, 10);
+
+/** Approves what the moderator currently sees (reads the version first), like the review page does. */
+export async function approveTest(
+  actor: Profile,
+  eventId: string,
+  opts: { announcement: "announce_now" | "digest" | "none"; now?: Date },
+) {
+  const { approveEvent } = await import("@/lib/moderation/service");
+  const [e] = await db.select({ u: events.updatedAt }).from(events).where(eq(events.id, eventId));
+  return approveEvent(actor, eventId, { ...opts, expectedUpdatedAt: e?.u ?? new Date(0) });
+}
+
+export class Fixture {
+  userIds: string[] = [];
+  eventIds: string[] = [];
+  destinationId?: string;
+
+  async destination() {
+    const [d] = await db.insert(announcementDestinations).values({
+      label: "IT destination", provider: "manual", environment: process.env.APP_ENV!, enabled: true,
+    }).returning({ id: announcementDestinations.id });
+    this.destinationId = d.id;
+    return d.id;
+  }
+
+  async user(role: Profile["role"] = "member", extra: Partial<typeof profiles.$inferInsert> = {}): Promise<Profile> {
+    const tag = rand();
+    const { data, error } = await admin.auth.admin.createUser({ email: `it-${tag}@paldo.test`, email_confirm: true });
+    if (error || !data.user) throw error ?? new Error("createUser failed");
+    this.userIds.push(data.user.id);
+    const [p] = await db.insert(profiles).values({
+      id: data.user.id, username: `it-${tag}`, displayName: `IT ${tag}`, role, ...extra,
+    }).returning();
+    return p;
+  }
+
+  event(overrides: Partial<ParsedEvent> = {}): ParsedEvent {
+    const u = parseEventUrl(`https://example.com/e/${rand()}`);
+    if (!u.ok) throw new Error("bad url");
+    return {
+      url: u.url, canonicalUrl: u.canonicalUrl, title: `IT Event ${rand()}`,
+      startsAt: new Date(Date.now() + 7 * 86_400_000), endsAt: null, timezone: "Asia/Manila",
+      format: null, location: null, note: null, showAttribution: true, announceRequested: true,
+      ...overrides,
+    };
+  }
+
+  track(eventId: string) { this.eventIds.push(eventId); return eventId; }
+
+  async jobs(eventId: string) {
+    return db.select().from(announcementJobs).where(eq(announcementJobs.eventId, eventId));
+  }
+
+  async cleanup() {
+    if (this.eventIds.length) {
+      await db.delete(auditLogs).where(or(inArray(auditLogs.entityId, this.eventIds)));
+      await db.delete(events).where(inArray(events.id, this.eventIds)); // cascades jobs, reviews, revisions
+    }
+    // Events created directly by users (not tracked) must go before their creators.
+    if (this.userIds.length) {
+      const stray = await db.select({ id: events.id }).from(events).where(inArray(events.creatorId, this.userIds));
+      if (stray.length) {
+        const ids = stray.map((s) => s.id);
+        await db.delete(auditLogs).where(inArray(auditLogs.entityId, ids));
+        await db.delete(events).where(inArray(events.id, ids));
+      }
+      await db.delete(auditLogs).where(inArray(auditLogs.actorId, this.userIds));
+      await db.delete(profiles).where(inArray(profiles.id, this.userIds));
+      for (const id of this.userIds) await admin.auth.admin.deleteUser(id);
+    }
+    if (this.destinationId) await db.delete(announcementDestinations).where(eq(announcementDestinations.id, this.destinationId));
+  }
+}

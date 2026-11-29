@@ -1,0 +1,59 @@
+import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
+import type { BrowserContext } from "@playwright/test";
+import postgres from "postgres";
+
+const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+const admin = createClient(URL_, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
+export const sql = postgres(process.env.DATABASE_URL!, { max: 2, prepare: false });
+
+if ((process.env.APP_ENV ?? "development") !== "development") throw new Error("E2E runs on the dev environment only");
+
+const tag = () => Math.random().toString(36).slice(2, 8);
+const created: string[] = [];
+
+export type TestUser = { id: string; email: string; username: string; displayName: string };
+
+/** Creates a throwaway user + profile (dev DB, @paldo.test) and signs the context in with a real session. */
+export async function signInAs(
+  context: BrowserContext,
+  role: "member" | "moderator" = "member",
+): Promise<TestUser> {
+  const t = tag();
+  const email = `e2e-${t}@paldo.test`;
+  const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+  if (error || !data.user) throw error ?? new Error("createUser failed");
+  created.push(data.user.id);
+  const user = { id: data.user.id, email, username: `e2e-${t}`, displayName: `E2E ${t}` };
+  await sql`insert into profiles (id, username, display_name, role, guidelines_accepted_at) values (${user.id}, ${user.username}, ${user.displayName}, ${role}, now())`;
+
+  const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
+  const hash = link.data.properties?.hashed_token;
+  if (!hash) throw new Error("no token hash");
+
+  // Let the real @supabase/ssr client write the cookies, with the app's exact options.
+  const jar: { name: string; value: string }[] = [];
+  const ssr = createServerClient(URL_, KEY, {
+    cookies: { encode: "tokens-only", getAll: () => jar, setAll: (c) => c.forEach(({ name, value }) => jar.push({ name, value })) },
+  });
+  const { error: e2 } = await ssr.auth.verifyOtp({ token_hash: hash, type: "magiclink" });
+  if (e2) throw e2;
+  await context.addCookies(jar.map((c) => ({ name: c.name, value: c.value, url: "http://localhost:3000" })));
+  return user;
+}
+
+export async function cleanup(titlePrefix: string) {
+  const ev = await sql`select id from events where title like ${titlePrefix + "%"}`;
+  const ids = ev.map((e) => e.id as string);
+  if (ids.length) {
+    await sql`delete from audit_logs where entity_id = any(${ids})`;
+    await sql`delete from events where id = any(${ids})`;
+  }
+  if (created.length) {
+    await sql`delete from audit_logs where actor_id = any(${created}::uuid[])`;
+    await sql`delete from profiles where id = any(${created}::uuid[])`;
+    for (const id of created) await admin.auth.admin.deleteUser(id);
+  }
+  created.length = 0;
+}

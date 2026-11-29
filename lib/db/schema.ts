@@ -1,0 +1,276 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  date,
+  primaryKey,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+// ---------- Enums ----------
+
+export const roleEnum = pgEnum("role", ["member", "moderator", "admin"]);
+export const visibilityEnum = pgEnum("visibility", ["members", "public"]);
+export const accountStatusEnum = pgEnum("account_status", [
+  "active",
+  "suspended",
+  "deleted",
+]);
+export const eventFormatEnum = pgEnum("event_format", [
+  "online",
+  "in_person",
+  "hybrid",
+]);
+export const eventStatusEnum = pgEnum("event_status", [
+  "pending_review",
+  "changes_requested",
+  "withdrawn",
+  "rejected",
+  "expired",
+  "published",
+  "unpublished",
+  "cancelled",
+]);
+export const revisionStatusEnum = pgEnum("revision_status", [
+  "pending",
+  "approved",
+  "rejected",
+]);
+export const reviewDecisionEnum = pgEnum("review_decision", [
+  "approved",
+  "changes_requested",
+  "rejected",
+]);
+export const announcementDecisionEnum = pgEnum("announcement_decision", [
+  "announce_now",
+  "digest",
+  "none",
+]);
+export const jobTypeEnum = pgEnum("announcement_job_type", [
+  "new_event",
+  "update",
+  "cancelled",
+  "digest",
+]);
+export const jobStatusEnum = pgEnum("announcement_job_status", [
+  "pending",
+  "posted_manually",
+  "skipped",
+]);
+
+const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+};
+
+// ---------- profiles ----------
+// id = Supabase auth user id. The FK to auth.users is added in a custom
+// migration because drizzle does not model the auth schema.
+
+export const profiles = pgTable(
+  "profiles",
+  {
+    id: uuid("id").primaryKey(),
+    username: text("username").notNull(),
+    displayName: text("display_name").notNull(),
+    headline: text("headline"),
+    bio: text("bio"),
+    location: text("location"),
+    skills: text("skills").array().notNull().default(sql`'{}'::text[]`),
+    openTo: text("open_to").array().notNull().default(sql`'{}'::text[]`),
+    avatarPath: text("avatar_path"),
+    oauthAvatarUrl: text("oauth_avatar_url"),
+    visibility: visibilityEnum("visibility").notNull().default("members"),
+    role: roleEnum("role").notNull().default("member"),
+    canPublishDirectly: boolean("can_publish_directly").notNull().default(false),
+    accountStatus: accountStatusEnum("account_status")
+      .notNull()
+      .default("active"),
+    guidelinesAcceptedAt: timestamp("guidelines_accepted_at", {
+      withTimezone: true,
+    }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("profiles_username_key").on(t.username),
+    check(
+      "profiles_username_format",
+      sql`${t.username} ~ '^[a-z0-9-]{3,30}$'`,
+    ),
+    check("profiles_skills_max", sql`cardinality(${t.skills}) <= 10`),
+  ],
+).enableRLS();
+
+// ---------- events ----------
+
+export const events = pgTable(
+  "events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    shortId: text("short_id").notNull(),
+    slug: text("slug").notNull(),
+    creatorId: uuid("creator_id")
+      .notNull()
+      .references(() => profiles.id),
+    url: text("url").notNull(),
+    canonicalUrl: text("canonical_url").notNull(),
+    title: text("title").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    timezone: text("timezone").notNull().default("Asia/Manila"),
+    format: eventFormatEnum("format"),
+    location: text("location"),
+    note: text("note"),
+    isPaldoOrganized: boolean("is_paldo_organized").notNull().default(false),
+    status: eventStatusEnum("status").notNull().default("pending_review"),
+    showAttribution: boolean("show_attribution").notNull().default(true),
+    announceRequested: boolean("announce_requested").notNull().default(true),
+    currentRevision: integer("current_revision").notNull().default(1),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("events_short_id_key").on(t.shortId),
+    uniqueIndex("events_slug_key").on(t.slug),
+    index("events_status_starts_at_idx").on(t.status, t.startsAt),
+    index("events_status_created_at_idx").on(t.status, t.createdAt),
+    index("events_canonical_url_idx").on(t.canonicalUrl),
+    check("events_ends_after_start", sql`${t.endsAt} is null or ${t.endsAt} >= ${t.startsAt}`),
+    check("events_url_https", sql`${t.url} like 'https://%'`),
+    check("events_title_len", sql`char_length(${t.title}) between 1 and 120`),
+    check("events_note_len", sql`${t.note} is null or char_length(${t.note}) <= 280`),
+    check("events_location_len", sql`${t.location} is null or char_length(${t.location}) <= 120`),
+  ],
+).enableRLS();
+
+// ---------- event_revisions (pending edits of published events) ----------
+
+export const eventRevisions = pgTable(
+  "event_revisions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    revision: integer("revision").notNull(),
+    proposedFields: jsonb("proposed_fields").notNull(),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => profiles.id),
+    status: revisionStatusEnum("status").notNull().default("pending"),
+    reviewerId: uuid("reviewer_id").references(() => profiles.id),
+    reason: text("reason"),
+    createdAt: timestamps.createdAt,
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("event_revisions_event_revision_key").on(t.eventId, t.revision),
+    // At most one pending revision per event.
+    uniqueIndex("event_revisions_one_pending_key")
+      .on(t.eventId)
+      .where(sql`${t.status} = 'pending'`),
+  ],
+).enableRLS();
+
+// ---------- event_reviews (moderator decisions) ----------
+
+export const eventReviews = pgTable(
+  "event_reviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    reviewerId: uuid("reviewer_id")
+      .notNull()
+      .references(() => profiles.id),
+    decision: reviewDecisionEnum("decision").notNull(),
+    reason: text("reason"),
+    announcementDecision: announcementDecisionEnum("announcement_decision"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("event_reviews_event_idx").on(t.eventId)],
+).enableRLS();
+
+// ---------- announcements ----------
+
+export const announcementDestinations = pgTable("announcement_destinations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  label: text("label").notNull(),
+  provider: text("provider").notNull().default("manual"),
+  providerGroupRef: text("provider_group_ref"),
+  enabled: boolean("enabled").notNull().default(true),
+  environment: text("environment").notNull().default("development"),
+  ...timestamps,
+}).enableRLS();
+
+export const announcementJobs = pgTable(
+  "announcement_jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    destinationId: uuid("destination_id")
+      .notNull()
+      .references(() => announcementDestinations.id),
+    type: jobTypeEnum("type").notNull(),
+    revision: integer("revision"),
+    idempotencyKey: text("idempotency_key").notNull(),
+    payloadText: text("payload_text").notNull(),
+    status: jobStatusEnum("status").notNull().default("pending"),
+    postedBy: uuid("posted_by").references(() => profiles.id),
+    postedAt: timestamp("posted_at", { withTimezone: true }),
+    skipReason: text("skip_reason"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("announcement_jobs_idempotency_key").on(t.idempotencyKey),
+    index("announcement_jobs_status_created_idx").on(t.status, t.createdAt),
+  ],
+).enableRLS();
+
+// ---------- audit log ----------
+
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    actorId: uuid("actor_id").references(() => profiles.id),
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull(),
+    entityId: text("entity_id").notNull(),
+    metadata: jsonb("metadata").notNull().default(sql`'{}'::jsonb`),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [index("audit_logs_entity_idx").on(t.entityType, t.entityId)],
+).enableRLS();
+
+// ---------- outbound click counts (aggregate only, no per-user tracking) ----------
+
+export const eventLinkClicks = pgTable(
+  "event_link_clicks",
+  {
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.day] })],
+).enableRLS();

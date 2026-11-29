@@ -1,0 +1,92 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { getCurrentProfile } from "@/lib/auth/session";
+import { FORMAT_LABEL, STATUS_LABEL, formatEventWhen, hostnameOf } from "@/lib/events/present";
+import { getEventBySlug } from "@/lib/events/queries";
+
+type Props = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  await connection();
+  const { slug } = await params;
+  const event = await getEventBySlug(slug, null); // public view only: never leak private titles
+  if (!event) return { title: "Event not found" };
+  return {
+    title: event.title,
+    description: formatEventWhen(event.startsAt, event.endsAt, event.timezone),
+    openGraph: { title: event.title, type: "website" },
+  };
+}
+
+export default function EventPage({ params }: Props) {
+  return (
+    <main>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+        <EventDetail params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function EventDetail({ params }: Props) {
+  await connection();
+  const { slug } = await params;
+  const profile = await getCurrentProfile();
+  const event = await getEventBySlug(slug, profile ? { id: profile.id, role: profile.role } : null);
+  if (!event) notFound();
+
+  const cancelled = event.status === "cancelled";
+  return (
+    <article className="flex flex-col gap-4">
+      {event.viewerCanSeeNonPublic && (
+        <p role="status" className="rounded-md border bg-muted p-3 text-sm">
+          Only you and moderators can see this page. Status: <strong>{STATUS_LABEL[event.status]}</strong>.
+        </p>
+      )}
+      {cancelled && (
+        <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
+          This event was cancelled.
+        </p>
+      )}
+      <header className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {event.format && <Badge variant="secondary">{FORMAT_LABEL[event.format]}</Badge>}
+          {event.isPaldoOrganized && <Badge>Paldo</Badge>}
+        </div>
+        <h1 className={`text-2xl font-bold tracking-tight ${cancelled ? "line-through" : ""}`}>{event.title}</h1>
+        <p className="text-muted-foreground">
+          <time dateTime={event.startsAt.toISOString()}>
+            {formatEventWhen(event.startsAt, event.endsAt, event.timezone)}
+          </time>
+        </p>
+        {event.location && <p className="text-muted-foreground">{event.location}</p>}
+      </header>
+
+      {event.note && <p className="whitespace-pre-line">{event.note}</p>}
+
+      {!cancelled && event.status === "published" && (
+        <div className="flex flex-col items-start gap-1">
+          <a
+            href={`/events/${event.slug}/go`}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className={buttonVariants({ size: "lg" })}
+          >
+            Open event page
+          </a>
+          <span className="text-xs text-muted-foreground">
+            Opens {hostnameOf(event.url)} in a new tab. Paldo is not the organizer unless tagged.
+          </span>
+        </div>
+      )}
+
+      {event.sharedBy && (
+        <p className="text-sm text-muted-foreground">Shared by {event.sharedBy.displayName}</p>
+      )}
+    </article>
+  );
+}

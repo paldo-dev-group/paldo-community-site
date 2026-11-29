@@ -1,0 +1,59 @@
+# CLAUDE.md — Paldo Developers Group Site
+
+Community site where members share tech events by link, mark Going / Not going, post photo recaps, and keep a profile. Moderators approve events and post them to the Paldo Events WhatsApp group via a manual one-click share.
+
+## Read first
+
+- `docs/product-plan.md` — approved plan (v1.2). Source of truth for scope, data model, and acceptance tests.
+- `docs/context.md` — current state, decisions, handoff. **Update it before ending any session.**
+- Global workflow: `/Users/MAC/Projects/PERSONAL/Werald AI Vault/04 Workflows/Global-Development-Workflow.md`. If it cannot be read, stop before implementing and tell the user.
+
+## Workflow rules
+
+- Plan, get explicit approval, then implement. Approval covers only the stated scope.
+- Work one slice at a time (plan §3). Do not start a later slice without approval.
+- Separate explicit approval is required for: new dependencies, commits, pushes, PRs, deployments, remote database changes, production access, destructive operations, and scope expansion.
+- Never invent product decisions. Pending decisions are in plan §17; ask rather than assume.
+- Never claim a check passed unless it ran and succeeded. Report skipped checks and why.
+- Auth, database, permission, upload, and security changes need a separate read-only review before they are called done.
+
+## Stack (plan §12)
+
+Next.js App Router + TypeScript · Tailwind + shadcn/ui · React Hook Form + Zod · Supabase Auth (Google, GitHub via `@supabase/ssr`), Postgres, Storage · Server Actions · Vitest + Playwright. Single Next.js app, no monorepo, no background worker in v1. ORM is Drizzle (approved, D3).
+
+Next.js, Supabase, and Vercel APIs change often: read the current official docs before writing code against them.
+
+## Architecture rules (non-negotiable)
+
+- **Authorization is server-side.** Every Server Action and route handler checks auth and role itself. `proxy.ts`/middleware is for redirects only, never an auth boundary. Verify users with `getUser()`/`getClaims()`, never `getSession()`.
+- **One data path.** All DB access goes through the server-side data layer in `lib/`. RLS is enabled with no permissive policies on every exposed table. Never expose secret/service keys to the browser. A test must prove the public key reads nothing.
+- **Validate everything with Zod on the server**, using shared schemas.
+- **Event edits:** material fields (link, title, start/end, format, location) on a published event by a non-trusted member create a pending revision; the live version is unchanged until a moderator approves.
+- **Publishing and announcement-job creation share one transaction.** Idempotency keys: `NEW_EVENT:{event}:{destination}`, `UPDATE:{event}:{destination}:{revision}`, `CANCELLED:{event}:{destination}`. Editing never re-sends a new-event announcement.
+- **Moderators decide announcements.** Message text is server-generated from templates and links to the Paldo event page. Members never supply message text or choose destinations.
+- **Uploads** (avatars, recap photos): validate by file signature, enforce size/count limits, re-encode server-side, strip all EXIF/GPS, keep in a private staging bucket until processed. Deleting content deletes its files.
+- **Social link detection** is server-side on the parsed hostname (exact, `www.`, or approved subdomain). Never substring matching. HTTPS only; reject `javascript:`/`data:`.
+- **Privacy:** attendee names are visible only to signed-in members (guests see counts). Profiles are members-only unless the member opts in to public (pending D12).
+- **No server-side fetching of user-submitted URLs** in v1. The outbound `/go` redirect only uses the stored URL.
+- **Time:** store UTC plus an IANA timezone (default `Asia/Manila`); always display the timezone. Past/upcoming is derived from timestamps, not stored.
+- **No WhatsApp bot** (WAHA, Baileys, whatsapp-web.js) in v1. Never require members to connect personal WhatsApp accounts. Never send staging/test messages to the production group.
+- Hidden or deleted content must be excluded from every public and member query.
+
+## Code conventions
+
+- TypeScript strict; no `any` without a comment explaining why.
+- Server Components by default; add `'use client'` only for interactivity.
+- **Cache Components is ON** (`cacheComponents: true`, Next 16). Reading `cookies()`, `headers()`, `params`, or `searchParams` (and therefore auth) outside `<Suspense>` fails prerendering. Pattern: keep the page a static shell and put the request-dependent part in an async component wrapped in `<Suspense>`. Never read runtime data inside `'use cache'`; pass it as arguments. `AGENTS.md` says to read `node_modules/next/dist/docs/` before writing Next code.
+- Domain logic in `lib/<area>/` (events, attendance, recaps, profiles, media, announcements, moderation, validation, db); route files stay thin.
+- Status transitions go through one domain function per entity; no ad-hoc status updates.
+- Migrations are versioned files; never edit an applied migration.
+- Never commit secrets. `.env.example` lists names only. Staging and production use separate Supabase projects and OAuth apps.
+- UI: mobile-first, WCAG 2.2 AA, visible focus, alt text for photos, form errors announced. Brand colors/fonts in plan §14 are suggestions, not confirmed brand.
+
+## Verification
+
+Scripts: `pnpm typecheck`, `pnpm lint`, `pnpm test` (unit, offline), `pnpm test:db` (integration against the DEV Supabase project; creates and removes its own rows; refuses unless `APP_ENV=development`), `pnpm test:e2e` (Playwright, once added). Pick the checks that fit the change. Acceptance scenarios are in plan §16. Never run destructive checks against production.
+
+## Git
+
+The project is not yet a git repository. Initializing git, creating branches, and committing each need user approval. Never work directly on a protected branch once one exists.
