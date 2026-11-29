@@ -10,6 +10,7 @@ import { getCurrentProfile } from "@/lib/auth/session";
 import { shortDate } from "@/lib/events/present";
 import { getActiveProfileByUsername, getProfileSocialLinks, listSharedEvents, listUpcomingGoing } from "@/lib/profiles/queries";
 import { PLATFORM_LABEL, SOCIAL_LINK_REL } from "@/lib/profiles/social";
+import { listMemberRecaps } from "@/lib/recaps/queries";
 import { OPEN_TO_LABEL } from "@/lib/validation/profile";
 
 export const metadata = { title: "Member" };
@@ -55,10 +56,12 @@ async function Member({ params }: Props) {
   if (!viewer && (!profile || profile.visibility !== "public")) return <SignInPrompt username={username} />;
   if (!profile) notFound();
 
-  const [links, shared, going] = await Promise.all([
+  // Recap text and attendance are for signed-in members only, even on a public profile.
+  const [links, shared, going, recaps] = await Promise.all([
     getProfileSocialLinks(profile.id),
     listSharedEvents(profile.id),
     viewer ? listUpcomingGoing(profile.id, new Date()) : Promise.resolve([]),
+    viewer ? listMemberRecaps(profile.id) : Promise.resolve([]),
   ]);
   const own = viewer?.id === profile.id;
 
@@ -109,6 +112,20 @@ async function Member({ params }: Props) {
           <ul className="flex flex-col gap-1">
             {going.map((e) => (
               <li key={e.id}><Link href={`/events/${e.slug}`} className="hover:underline">{e.title}</Link> <span className="text-sm text-muted-foreground">· {shortDate(e.startsAt, e.timezone)}</span></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {recaps.length > 0 && (
+        <section aria-labelledby="recaps" className="flex flex-col gap-2">
+          <h2 id="recaps" className="text-lg font-semibold">Recaps</h2>
+          <ul className="flex flex-col gap-2">
+            {recaps.map((r) => (
+              <li key={r.id}>
+                <Link href={`/events/${r.slug}#recaps`} className="hover:underline">{r.title}</Link>
+                {r.bodyMd && <p className="line-clamp-2 break-words text-sm text-muted-foreground">{r.bodyMd}</p>}
+              </li>
             ))}
           </ul>
         </section>

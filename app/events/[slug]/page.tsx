@@ -8,6 +8,7 @@ import { getCurrentProfile } from "@/lib/auth/session";
 import { FORMAT_LABEL, STATUS_LABEL, formatEventWhen, hostnameOf, isPast } from "@/lib/events/present";
 import { getEventBySlug } from "@/lib/events/queries";
 import { AttendancePanel } from "./attendance";
+import { RecapSection } from "./recaps";
 import { Notice } from "@/components/site/notice";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ [k: string]: string | string[] | undefined }> };
@@ -91,6 +92,7 @@ async function EventDetail({ params, searchParams }: Props) {
         <AttendancePanel eventId={event.id} slug={event.slug} viewer={profile} open={event.status === "published" && !isPast(event.startsAt, event.endsAt)} />
       )}
       <Notice msg={typeof sp.msg === "string" ? sp.msg : undefined} />
+      {!event.viewerCanSeeNonPublic && <RecapSection event={event} viewer={profile} />}
 
       {event.sharedBy && (
         <p className="text-sm text-muted-foreground">Shared by {event.sharedBy.displayName}</p>

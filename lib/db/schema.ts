@@ -66,6 +66,10 @@ export const socialPlatformEnum = pgEnum("social_platform", [
   "behance", "discord", "website",
 ]);
 export const attendanceStatusEnum = pgEnum("attendance_status", ["going", "not_going"]);
+export const contentStatusEnum = pgEnum("content_status", ["visible", "hidden", "deleted"]);
+export const reportEntityEnum = pgEnum("report_entity_type", ["event", "recap_post", "recap_photo", "profile"]);
+export const reportReasonEnum = pgEnum("report_reason", ["spam", "inappropriate", "i_am_in_this_photo", "other"]);
+export const reportStatusEnum = pgEnum("report_status", ["open", "actioned", "dismissed"]);
 export const jobStatusEnum = pgEnum("announcement_job_status", [
   "pending",
   "posted_manually",
@@ -321,5 +325,77 @@ export const eventAttendance = pgTable(
     primaryKey({ columns: [t.eventId, t.profileId] }),
     index("event_attendance_event_status_idx").on(t.eventId, t.status),
     index("event_attendance_profile_idx").on(t.profileId),
+  ],
+).enableRLS();
+
+// ---------- recaps (post-event write-ups with photos) ----------
+
+export const recapPosts = pgTable(
+  "recap_posts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    bodyMd: text("body_md"),
+    status: contentStatusEnum("status").notNull().default("visible"),
+    ...timestamps,
+  },
+  (t) => [
+    index("recap_posts_event_created_idx").on(t.eventId, t.createdAt),
+    index("recap_posts_author_idx").on(t.authorId),
+    check("recap_posts_body_len", sql`${t.bodyMd} is null or char_length(${t.bodyMd}) <= 2000`),
+  ],
+).enableRLS();
+
+export const recapPhotos = pgTable(
+  "recap_photos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => recapPosts.id, { onDelete: "cascade" }),
+    storagePath: text("storage_path").notNull(),
+    thumbPath: text("thumb_path").notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    altText: text("alt_text"),
+    status: contentStatusEnum("status").notNull().default("visible"),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    index("recap_photos_post_idx").on(t.postId, t.createdAt),
+    check("recap_photos_alt_len", sql`${t.altText} is null or char_length(${t.altText}) <= 200`),
+  ],
+).enableRLS();
+
+// ---------- reports (members flag content; moderators decide) ----------
+
+export const reports = pgTable(
+  "reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reporterId: uuid("reporter_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    entityType: reportEntityEnum("entity_type").notNull(),
+    entityId: uuid("entity_id").notNull(),
+    reason: reportReasonEnum("reason").notNull(),
+    details: text("details"),
+    status: reportStatusEnum("status").notNull().default("open"),
+    handledBy: uuid("handled_by").references(() => profiles.id),
+    handledAt: timestamp("handled_at", { withTimezone: true }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    index("reports_status_created_idx").on(t.status, t.createdAt),
+    // One open report per member per item: repeated clicks can't flood the queue.
+    uniqueIndex("reports_one_open_per_reporter_key")
+      .on(t.reporterId, t.entityType, t.entityId)
+      .where(sql`${t.status} = 'open'`),
+    check("reports_details_len", sql`${t.details} is null or char_length(${t.details}) <= 500`),
   ],
 ).enableRLS();

@@ -25,7 +25,10 @@ export default function ModerationPage({ searchParams }: { searchParams: SP }) {
     <main className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold tracking-tight">Review queue</h1>
-        <Link href="/moderation/share-queue" className="text-sm underline">Go to share queue</Link>
+        <div className="flex gap-4 text-sm">
+          <Link href="/moderation/reports" className="underline">Reports</Link>
+          <Link href="/moderation/share-queue" className="underline">Go to share queue</Link>
+        </div>
       </div>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <Queue searchParams={searchParams} />
