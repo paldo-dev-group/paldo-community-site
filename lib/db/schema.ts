@@ -285,6 +285,21 @@ export const eventLinkClicks = pgTable(
   (t) => [primaryKey({ columns: [t.eventId, t.day] })],
 ).enableRLS();
 
+// ---------- per-member rate limits (fixed windows; no IP addresses stored) ----------
+
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    action: text("action").notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.memberId, t.action, t.windowStart] }), index("rate_limits_window_idx").on(t.windowStart)],
+).enableRLS();
+
 // ---------- profile social links ----------
 
 export const profileSocialLinks = pgTable(

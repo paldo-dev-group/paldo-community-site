@@ -14,10 +14,13 @@ export const usernameSchema = z
   .toLowerCase()
   .regex(/^[a-z0-9-]{3,30}$/, "Use 3–30 lowercase letters, numbers, or hyphens.")
   .refine((v) => !v.startsWith("-") && !v.endsWith("-"), "Can't start or end with a hyphen.")
-  .refine((v) => !RESERVED_USERNAMES.has(v), "That username is reserved.");
+  .refine((v) => !RESERVED_USERNAMES.has(v), "That username is reserved.")
+  .refine((v) => !v.startsWith("deleted-"), "That username is reserved."); // placeholders of deleted accounts use this prefix
+
+const isReservedName = (v: string) => v.trim().toLowerCase() === "deleted member"; // the placeholder name of deleted accounts
 
 export const onboardingSchema = z.object({
-  displayName: z.string().trim().min(1, "Enter your name.").max(60, "Max 60 characters."),
+  displayName: z.string().transform((v) => cleanText(v)).pipe(z.string().min(1, "Enter your name.").max(60, "Max 60 characters.").refine((v) => !isReservedName(v), "Please choose a different name.")),
   username: usernameSchema,
   acceptGuidelines: z.literal("on", { error: "Please accept the community guidelines." }),
 });
@@ -84,6 +87,7 @@ export function parseProfileEdit(raw: RawProfile): ProfileEditResult {
   const displayName = cleanText(str(raw.displayName));
   if (!displayName) add("displayName", "Enter your name.");
   else if (displayName.length > 60) add("displayName", "Max 60 characters.");
+  else if (isReservedName(displayName)) add("displayName", "Please choose a different name.");
 
   const optional = (v: unknown, max: number, field: keyof ProfileEditInput, multiline = false) => {
     const t = cleanText(str(v), multiline);

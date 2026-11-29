@@ -61,6 +61,18 @@ describe("onboardingSchema", () => {
     expect(onboardingSchema.safeParse({ ...base, displayName: "  " }).success).toBe(false);
     expect(onboardingSchema.safeParse({ ...base, displayName: "x".repeat(61) }).success).toBe(false);
   });
+
+  it("reserves the placeholder name and username prefix of deleted accounts", () => {
+    expect(onboardingSchema.safeParse({ ...base, displayName: " Deleted  Member".replace("  ", " ") }).success).toBe(false);
+    expect(onboardingSchema.safeParse({ ...base, username: "deleted-abc123def456" }).success).toBe(false);
+    expect(onboardingSchema.safeParse({ ...base, username: "deleted" }).success).toBe(true);
+  });
+
+  it("cleans hidden characters out of the display name, and rejects a name that is only hidden characters", () => {
+    const r = onboardingSchema.safeParse({ ...base, displayName: "Ju\u200Ban \u202Edela\u0000 Cruz" });
+    expect(r.success && r.data.displayName).toBe("Juan dela Cruz");
+    expect(onboardingSchema.safeParse({ ...base, displayName: "\u200B\u200B\u202E" }).success).toBe(false);
+  });
 });
 
 describe("suggestUsername", () => {

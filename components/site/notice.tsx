@@ -20,6 +20,8 @@ const OK: Record<string, string> = {
   reported: "Thanks. A moderator will take a look.",
   report_hidden: "Hidden. It no longer appears anywhere.",
   report_dismissed: "Report dismissed.",
+  member_suspended: "Member suspended.",
+  member_reinstated: "Member reinstated.",
 };
 
 const ERR: Record<string, string> = {
@@ -27,9 +29,13 @@ const ERR: Record<string, string> = {
   not_found: "That item no longer exists.",
   wrong_status: "Someone else already handled this.",
   self_approval: "You can't approve your own submission while another moderator is available.",
-  event_started: "This event has already started, so it can't be approved.",
+  event_started: "This event (or its new start time) has already started, so it can't be approved.",
   conflict: "This changed after you opened it. Review the latest version, then try again.",
   reason_required: "Please add a short reason (at least 3 characters).",
+  rate_limited: "You're doing that a lot. Please wait a few minutes and try again.",
+  self: "You can't do that to your own account.",
+  last_admin: "You are the only admin, so you can't delete your account. Make someone else an admin first.",
+  confirm_mismatch: "That doesn't match your username. Nothing was deleted.",
   not_pending: "That announcement was already handled.",
   invalid: "Something was wrong with the request.",
   not_open: "This event has ended or is no longer open for answers.",

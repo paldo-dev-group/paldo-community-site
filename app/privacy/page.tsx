@@ -83,9 +83,11 @@ export default function PrivacyPage() {
           We keep your data while your account exists. You can edit your profile at any time.
         </p>
         <p>
-          Self-service account deletion is not available yet. Until it is, ask the organizers and they will delete your
-          profile, profile photo, links, Going / Not going choices and recap photos by hand. Events you shared are kept, and
-          we will remove your name from them.
+          You can delete your account yourself in <strong>Settings, Account and deletion</strong>. Deleting removes your
+          profile details, profile photo, links, Going / Not going choices, recaps and recap photos, and the reports you
+          filed. Events you shared are kept, without your name, and any still waiting for review are withdrawn. A
+          placeholder named &quot;Deleted member&quot; remains where the site needs to point at you (for example in
+          moderation records). If you cannot sign in, ask the organizers to delete your account.
         </p>
         <p>
           We also keep backup copies for disaster recovery. Deleted data stays in backups until they are replaced; we will

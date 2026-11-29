@@ -11,7 +11,7 @@ const fields = z.object({ postId: z.uuid(), alt: z.string().max(1000).optional()
 
 const STATUS: Record<string, number> = {
   forbidden: 403, not_found: 404, not_open: 409, limit: 409, invalid: 400,
-  too_large: 413, empty: 400, bad_type: 415, too_small: 422, unreadable: 422, storage_failed: 502,
+  rate_limited: 429, too_large: 413, empty: 400, bad_type: 415, too_small: 422, unreadable: 422, storage_failed: 502,
 };
 
 function fail(error: string, status?: number) {

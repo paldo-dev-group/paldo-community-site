@@ -16,6 +16,7 @@ const ERRORS = {
   start_in_past: "The new start time must be in the future.",
   revision_pending: "You already have a change waiting for review. Please wait for a moderator.",
   conflict: "The event changed while you were editing. Reload and try again.",
+  rate_limited: "You're editing a lot. Please wait a few minutes and try again.",
 } as const;
 
 export async function editEventAction(_prev: EventFormState, fd: FormData): Promise<EventFormState> {

@@ -2,13 +2,15 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import type { BrowserContext } from "@playwright/test";
 import postgres from "postgres";
+import { assertDevProject } from "../../lib/env";
+
+assertDevProject(process.env, "E2E tests"); // dev project only: these tests create and delete real rows. Runs before any client is built.
 
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 const admin = createClient(URL_, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
 export const sql = postgres(process.env.DATABASE_URL!, { max: 2, prepare: false });
 
-if ((process.env.APP_ENV ?? "development") !== "development") throw new Error("E2E runs on the dev environment only");
 
 const tag = () => Math.random().toString(36).slice(2, 8);
 const created: string[] = [];
@@ -18,7 +20,7 @@ export type TestUser = { id: string; email: string; username: string; displayNam
 /** Creates a throwaway user + profile (dev DB, @paldo.test) and signs the context in with a real session. */
 export async function signInAs(
   context: BrowserContext,
-  role: "member" | "moderator" = "member",
+  role: "member" | "moderator" | "admin" = "member",
 ): Promise<TestUser> {
   const t = tag();
   const email = `e2e-${t}@paldo.test`;
@@ -54,6 +56,7 @@ export async function insertPublishedEvent(creatorId: string, title: string, opt
 }
 
 export async function cleanup(titlePrefix: string) {
+  if (titlePrefix.trim().length < 4) throw new Error("cleanup needs a specific title prefix"); // "" would match every event
   const ev = await sql`select id from events where title like ${titlePrefix + "%"}`;
   const ids = ev.map((e) => e.id as string);
   if (ids.length) {

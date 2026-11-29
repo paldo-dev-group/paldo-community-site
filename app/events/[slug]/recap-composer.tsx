@@ -24,6 +24,7 @@ const ERROR_TEXT: Record<string, string> = {
   unreadable: "We couldn't read that image.",
   storage_failed: "Couldn't save it. Try again.",
   unauthorized: "Please sign in again.",
+  rate_limited: "Too many uploads in a short time. Wait a few minutes, then try again.",
 };
 
 type Item = { file: File; alt: string; state: "queued" | "uploading" | "done" | "failed"; error?: string };

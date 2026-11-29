@@ -1,3 +1,4 @@
+import { checkRateLimit } from "@/lib/rate-limit";
 import { randomBytes } from "node:crypto";
 import { and, count, eq, ne } from "drizzle-orm";
 import { writeAudit } from "@/lib/audit/log";
@@ -14,7 +15,7 @@ export const MAX_RECAP_BODY = 2000;
 export const MAX_POSTS_PER_MEMBER_PER_EVENT = 5;
 export const MAX_ALT_TEXT = 200;
 
-export type RecapError = "forbidden" | "not_found" | "not_open" | "invalid" | "limit";
+export type RecapError = "forbidden" | "not_found" | "not_open" | "invalid" | "limit" | "rate_limited";
 export type RecapResult<T = object> = ({ ok: true } & T) | { ok: false; error: RecapError };
 
 const active = (a: Profile) => a.accountStatus === "active";
@@ -43,6 +44,7 @@ export async function createRecapPost(
   actor: Profile, eventId: string, rawBody: string | null, now: Date = new Date(),
 ): Promise<RecapResult<{ postId: string }>> {
   if (!active(actor)) return { ok: false, error: "forbidden" };
+  if (!(await checkRateLimit(actor.id, "recapPost")).ok) return { ok: false, error: "rate_limited" };
   const body = parseBody(rawBody);
   if (!body.ok) return { ok: false, error: "invalid" };
 
@@ -67,6 +69,7 @@ export async function createRecapPost(
 
 export async function editRecapPost(actor: Profile, postId: string, rawBody: string | null): Promise<RecapResult> {
   if (!active(actor)) return { ok: false, error: "forbidden" };
+  if (!(await checkRateLimit(actor.id, "recapPost")).ok) return { ok: false, error: "rate_limited" };
   const body = parseBody(rawBody);
   if (!body.ok) return { ok: false, error: "invalid" };
 
@@ -99,7 +102,7 @@ export async function deleteRecapPost(actor: Profile, postId: string): Promise<R
 
 // ---------------------------------------------------------------- photos
 
-export type PhotoError = RecapError | RecapPhotoError | "storage_failed";
+export type PhotoError = RecapError | RecapPhotoError | "storage_failed" | "rate_limited";
 
 type Reader = Pick<typeof db, "select">;
 
@@ -121,6 +124,7 @@ export async function addRecapPhoto(
   actor: Profile, postId: string, file: Buffer, altRaw: string | null, now: Date = new Date(),
 ): Promise<{ ok: true; photoId: string } | { ok: false; error: PhotoError }> {
   if (!active(actor)) return { ok: false, error: "forbidden" };
+  if (!(await checkRateLimit(actor.id, "photoUpload")).ok) return { ok: false, error: "rate_limited" };
   const alt = cleanText(altRaw ?? "").slice(0, MAX_ALT_TEXT);
 
   // Cheap checks first so a refused request doesn't spend CPU on image processing.

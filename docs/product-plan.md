@@ -582,14 +582,14 @@ Test layers: unit (validation, URL normalization, social platform detection, tem
 | D3 | ORM: Drizzle | — | **Approved** (2026-11-29) |
 | D4 | Moderators (at least 2) and review SLA | Founder to name | Pending |
 | D5 | Domain, brand assets, budget | Founder to confirm | Pending |
-| D6 | Community guidelines (§11) | Approve draft | Pending |
+| D6 | Community guidelines (§11) | Approve draft | Built as the draft `/guidelines` page (banner shows until `LEGAL_IS_DRAFT` is turned off). **Awaiting your approval of the wording** |
 | D7 | Launch destination | Paldo Events group only | Pending |
-| D8 | Moderator self-approval | Only when no other moderator is available | Pending |
-| D9 | Single event type (shared link) with Paldo-organized tag | Approve | Pending |
-| D10 | Who can post recaps | Any signed-in member | Pending |
-| D11 | Recap photo moderation | Publish immediately; report + takedown | Pending |
-| D12 | Default profile visibility | Members only; public opt-in | Pending |
-| D13 | Icon set and image-processing dependencies | Simple Icons (verify coverage) + `sharp` | Pending (approve at implementation) |
+| D8 | Moderator self-approval | Only when no other moderator is available | Built as recommended. **Awaiting your confirmation** |
+| D9 | Single event type (shared link) with Paldo-organized tag | Approve | Built as a single shared-link event type. **Awaiting your confirmation** (the Paldo-organized tag is not built) |
+| D10 | Who can post recaps | Any signed-in member | **Approved** (2026-11-30, Slice 3 answers) |
+| D11 | Recap photo moderation | Publish immediately; report + takedown | **Approved** (2026-11-30, Slice 3 answers; private bucket, signed links; JPEG/PNG/WebP only) |
+| D12 | Default profile visibility | Members only; public opt-in | Built as recommended. **Awaiting your confirmation** |
+| D13 | Icon set and image-processing dependencies | Simple Icons (verify coverage) + `sharp` | `sharp` approved and in use. **Awaiting your confirmation** of the icon set |
 
 ## 18. Change log
 
@@ -611,6 +611,7 @@ Test layers: unit (validation, URL normalization, social platform detection, tem
 | v1.2 | Drafts removed; sharing submits for review; `WITHDRAWN` state added | Form is short enough not to need drafts |
 | v1.2 | Generic `reports` table and reports queue | Needed for photos, posts, and profiles |
 | v1.2 | Announcement template links to the event page to drive attendance | Supports the Going feature |
+| v1.3 | Self-service account deletion, admin suspend and reinstate, per-member rate limits in Postgres, startup environment checks | Slice 5 launch readiness. Suspended members' published events stay public with the name hidden (owner decision) |
 
 ## 19. Definition of done (v1)
 

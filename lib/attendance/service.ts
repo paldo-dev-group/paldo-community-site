@@ -1,3 +1,5 @@
+import { checkRateLimit } from "@/lib/rate-limit";
+import { lockActiveProfile } from "@/lib/accounts/lock";
 import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import type { Profile } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
@@ -7,7 +9,7 @@ import { isPast } from "@/lib/events/present";
 export type AttendanceStatus = "going" | "not_going";
 export type AttendanceResult =
   | { ok: true; status: AttendanceStatus | null }
-  | { ok: false; error: "forbidden" | "not_found" | "not_open" };
+  | { ok: false; error: "forbidden" | "not_found" | "not_open" | "rate_limited" };
 
 /**
  * Sets (or clears, with `null`) the member's answer. Allowed only for published events
@@ -21,11 +23,13 @@ export async function setAttendance(
   now: Date = new Date(),
 ): Promise<AttendanceResult> {
   if (actor.accountStatus !== "active") return { ok: false, error: "forbidden" };
+  if (!(await checkRateLimit(actor.id, "attendance")).ok) return { ok: false, error: "rate_limited" };
 
   return db.transaction(async (tx): Promise<AttendanceResult> => {
     const [event] = await tx.select().from(events).where(eq(events.id, eventId)).for("share");
     if (!event) return { ok: false, error: "not_found" };
     if (event.status !== "published" || isPast(event.startsAt, event.endsAt, now)) return { ok: false, error: "not_open" };
+    if (!(await lockActiveProfile(tx, actor.id))) return { ok: false, error: "forbidden" };
 
     if (status === null) {
       await tx.delete(eventAttendance).where(and(eq(eventAttendance.eventId, eventId), eq(eventAttendance.profileId, actor.id)));

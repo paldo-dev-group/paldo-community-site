@@ -1,3 +1,5 @@
+import { checkRateLimit } from "@/lib/rate-limit";
+import { lockActiveProfile } from "@/lib/accounts/lock";
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, max } from "drizzle-orm";
 import { writeAudit } from "@/lib/audit/log";
@@ -14,41 +16,43 @@ const active = (p: Profile) => p.accountStatus === "active";
 
 // ------------------------------------------------------------------ details
 
-export async function updateProfileDetails(actor: Profile, input: ProfileEditInput): Promise<{ ok: boolean }> {
+export async function updateProfileDetails(actor: Profile, input: ProfileEditInput): Promise<{ ok: boolean; error?: "rate_limited" }> {
   if (!active(actor)) return { ok: false };
-  await db.transaction(async (tx) => {
+  if (!(await checkRateLimit(actor.id, "profileSave")).ok) return { ok: false, error: "rate_limited" };
+  const saved = await db.transaction(async (tx) => {
+    if (!(await lockActiveProfile(tx, actor.id))) return false;
     await tx.update(profiles).set({
       displayName: input.displayName, headline: input.headline, bio: input.bio, location: input.location,
       skills: input.skills, openTo: input.openTo, visibility: input.visibility, updatedAt: new Date(),
     }).where(eq(profiles.id, actor.id));
     await writeAudit(tx, { actorId: actor.id, action: "profile.updated", entityType: "profile", entityId: actor.id });
+    return true;
   });
-  return { ok: true };
+  return saved ? { ok: true } : { ok: false };
 }
 
 // ------------------------------------------------------------- social links
 
 export type LinkResult =
   | { ok: true }
-  | { ok: false; error: "forbidden" | "invalid" | "duplicate" | "limit" | "not_found"; message?: string };
+  | { ok: false; error: "forbidden" | "invalid" | "duplicate" | "limit" | "not_found" | "rate_limited"; message?: string };
 
 export async function listSocialLinks(profileId: string) {
   return db.select().from(profileSocialLinks).where(eq(profileSocialLinks.profileId, profileId)).orderBy(asc(profileSocialLinks.sortOrder), asc(profileSocialLinks.createdAt));
 }
 
 /** Serializes link edits per member by locking the profile row, so the 10-link limit can't be raced. */
-async function lockProfile(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], id: string) {
-  await tx.select({ id: profiles.id }).from(profiles).where(eq(profiles.id, id)).for("update");
-}
+const lockProfile = lockActiveProfile;
 
 export async function addSocialLink(actor: Profile, rawUrl: string): Promise<LinkResult> {
   if (!active(actor)) return { ok: false, error: "forbidden" };
+  if (!(await checkRateLimit(actor.id, "socialLink")).ok) return { ok: false, error: "rate_limited" };
   const parsed = parseSocialLink(rawUrl);
   if (!parsed.ok) return { ok: false, error: "invalid", message: parsed.error };
 
   try {
     return await db.transaction(async (tx): Promise<LinkResult> => {
-      await lockProfile(tx, actor.id);
+      if (!(await lockProfile(tx, actor.id))) return { ok: false, error: "forbidden" };
       const existing = await tx.select().from(profileSocialLinks).where(eq(profileSocialLinks.profileId, actor.id));
       if (existing.length >= MAX_SOCIAL_LINKS) return { ok: false, error: "limit" };
       if (existing.some((l) => { const p = parseSocialLink(l.url); return p.ok && p.dedupeKey === parsed.dedupeKey; })) {
@@ -68,6 +72,7 @@ export async function addSocialLink(actor: Profile, rawUrl: string): Promise<Lin
 
 export async function removeSocialLink(actor: Profile, linkId: string): Promise<LinkResult> {
   if (!active(actor)) return { ok: false, error: "forbidden" };
+  if (!(await checkRateLimit(actor.id, "socialLink")).ok) return { ok: false, error: "rate_limited" };
   const removed = await db.delete(profileSocialLinks)
     .where(and(eq(profileSocialLinks.id, linkId), eq(profileSocialLinks.profileId, actor.id)))
     .returning({ id: profileSocialLinks.id });
@@ -76,8 +81,9 @@ export async function removeSocialLink(actor: Profile, linkId: string): Promise<
 
 export async function moveSocialLink(actor: Profile, linkId: string, direction: "up" | "down"): Promise<LinkResult> {
   if (!active(actor)) return { ok: false, error: "forbidden" };
+  if (!(await checkRateLimit(actor.id, "socialLink")).ok) return { ok: false, error: "rate_limited" };
   return db.transaction(async (tx): Promise<LinkResult> => {
-    await lockProfile(tx, actor.id);
+    if (!(await lockProfile(tx, actor.id))) return { ok: false, error: "forbidden" };
     const rows = await tx.select().from(profileSocialLinks).where(eq(profileSocialLinks.profileId, actor.id))
       .orderBy(asc(profileSocialLinks.sortOrder), asc(profileSocialLinks.createdAt));
     const i = rows.findIndex((r) => r.id === linkId);
@@ -96,9 +102,9 @@ export async function moveSocialLink(actor: Profile, linkId: string, direction: 
 
 // ------------------------------------------------------------------- avatar
 
-export type AvatarError = Extract<AvatarResult, { ok: false }>["error"] | "forbidden" | "storage_failed";
+export type AvatarError = Extract<AvatarResult, { ok: false }>["error"] | "forbidden" | "storage_failed" | "rate_limited";
 
-async function deleteAvatarFiles(path: string | null | undefined): Promise<void> {
+export async function deleteAvatarFiles(path: string | null | undefined): Promise<void> {
   if (!path) return;
   const { error } = await createSupabaseAdminClient().storage.from(AVATAR_BUCKET).remove([`${path}-512.webp`, `${path}-128.webp`]);
   if (error) console.error("avatar cleanup failed", error.message); // orphan files are harmless; don't fail the request
@@ -107,6 +113,7 @@ async function deleteAvatarFiles(path: string | null | undefined): Promise<void>
 /** Processes the upload in memory (raw bytes are never stored), then swaps the stored files. */
 export async function setAvatar(actor: Profile, file: Buffer): Promise<{ ok: true } | { ok: false; error: AvatarError }> {
   if (!active(actor)) return { ok: false, error: "forbidden" };
+  if (!(await checkRateLimit(actor.id, "avatar")).ok) return { ok: false, error: "rate_limited" };
   const processed = await processAvatar(file);
   if (!processed.ok) return { ok: false, error: processed.error };
 
@@ -121,11 +128,16 @@ export async function setAvatar(actor: Profile, file: Buffer): Promise<{ ok: tru
 
   try {
     const old = await db.transaction(async (tx) => {
-      const [before] = await tx.select({ avatarPath: profiles.avatarPath }).from(profiles).where(eq(profiles.id, actor.id)).for("update");
+      const [before] = await tx.select({ avatarPath: profiles.avatarPath, s: profiles.accountStatus }).from(profiles).where(eq(profiles.id, actor.id)).for("update");
+      if (before?.s !== "active") return "inactive" as const;
       await tx.update(profiles).set({ avatarPath: path, updatedAt: new Date() }).where(eq(profiles.id, actor.id));
       await writeAudit(tx, { actorId: actor.id, action: "profile.avatar_set", entityType: "profile", entityId: actor.id });
       return before?.avatarPath ?? null;
     });
+    if (old === "inactive") {
+      await deleteAvatarFiles(path); // the account was deleted or suspended while this upload was running
+      return { ok: false, error: "forbidden" };
+    }
     await deleteAvatarFiles(old); // replacing deletes the old files
     return { ok: true };
   } catch (e) {

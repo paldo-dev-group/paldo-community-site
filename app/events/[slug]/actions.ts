@@ -20,5 +20,5 @@ export async function setAttendanceAction(fd: FormData): Promise<void> {
   const r = await setAttendance(profile, eventId, answer === "clear" ? null : answer);
   revalidatePath(`/events/${slug}`);
   revalidatePath("/my-events");
-  if (!r.ok) redirect(`/events/${slug}?msg=error:${r.error === "not_found" ? "not_found" : "not_open"}`);
+  if (!r.ok) redirect(`/events/${slug}?msg=error:${r.error === "not_found" ? "not_found" : r.error === "rate_limited" ? "rate_limited" : "not_open"}`);
 }
