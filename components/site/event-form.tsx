@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState } from "react";
-import { LinkPrefill } from "@/components/site/link-prefill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,15 +26,13 @@ const describe = (id: string, hint: boolean, error: boolean) =>
   [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
 
 export function EventForm({
-  action, initial, submitLabel, showAnnounce = true, extraFields, prefill = false,
+  action, initial, submitLabel, showAnnounce = true, extraFields,
 }: {
   action: (prev: EventFormState, fd: FormData) => Promise<EventFormState>;
   initial: EventFormValues;
   submitLabel: string;
   showAnnounce?: boolean;
   extraFields?: React.ReactNode;
-  /** Show the "Fill from link" button (new shares only; editing a published link is a reviewed change). */
-  prefill?: boolean;
 }) {
   const [state, formAction, pending] = useActionState<EventFormState, FormData>(action, {});
   const v = state.values ?? initial;
@@ -55,8 +52,6 @@ export function EventForm({
         <Input id="url" name="url" type="url" inputMode="url" defaultValue={v.url} required placeholder="https://"
           aria-invalid={Boolean(err("url"))} aria-describedby={describe("url", true, Boolean(err("url")))} />
       </Field>
-
-      {prefill && <LinkPrefill />}
 
       <Field id="title" label="Title" error={err("title")}>
         <Input id="title" name="title" defaultValue={v.title} maxLength={120} required

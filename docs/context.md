@@ -172,3 +172,10 @@ Verified: lint, typecheck, 169 unit, 98 DB, 15 E2E pass. `pnpm build` not run (d
 - Verified: lint, typecheck, 258 unit, 100 DB (full run, before the parser rewrite; the 2 link tests re-run after it), 17 E2E (real fetch of example.com) all pass. **Not run:** `pnpm build` (dev server holds `.next`), real Luma/Meetup/Facebook pages, behaviour on Vercel (outbound networking unconfirmed; see launch checklist section 5).
 - Deviation noted: the Task 5 DB test and the Task 6 E2E test were written after/alongside the code, not watched failing first.
 - Next: owner decides commit, push and PR; then try real links on staging. The UI/UX redesign is on hold until this lands.
+
+## Link-first share flow (Part 1) — branch `feature/link-first-share`, NOT committed (2026-11-30)
+- Plan approved by the owner: `docs/superpowers/plans/2026-11-30-link-first-share-and-covers.md` (copy fetched covers onto our storage, with safeguards; Part 1 flow first; Part 2 covers needs a migration, which still needs separate approval).
+- Part 1 built: `/share` now opens with only the **Event link** field plus **Get details** and **Enter details myself** (`components/site/share-flow.tsx`). Get details reads the page and opens the normal form prefilled and editable; invalid links and rate-limit messages keep the member on step 1 with the link kept; an unreadable page opens the form with the link kept and a calm note. The old inline "Fill from link" button and `prefill` prop were removed. `previewLinkForMember` now returns a `reason` code.
+- Verified: lint, typecheck, 258 unit, link-budget DB tests (2), E2E: 19 passed in the full run before two older tests were updated for the new first step, then events and link-first specs re-run (7 passed). Not run: `pnpm build`, full DB suite (only the two link tests changed), real Luma/Meetup pages.
+- Deviation: the new E2E spec was written after the UI, not before.
+- Next: owner decides commit/push/PR for Part 1; Part 2 starts with Task 1 to 3 (no DB), then the migration approval gate (Task 4).

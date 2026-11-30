@@ -2,7 +2,10 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import type { FetchDeps } from "./fetch";
 import { fetchLinkPreview, type LinkPreview } from "./index";
 
-export type MemberPreviewResult = { ok: true; preview: LinkPreview } | { ok: false; message: string };
+export type MemberPreviewFailure = "rate_limited" | "invalid_link" | "unavailable" | "nothing_found";
+export type MemberPreviewResult =
+  | { ok: true; preview: LinkPreview }
+  | { ok: false; reason: MemberPreviewFailure; message: string };
 
 const MESSAGES = {
   rate_limited: "You've used link fill a lot. Please wait a few minutes.",
@@ -19,7 +22,7 @@ export async function previewLinkForMember(
   deps?: FetchDeps,
 ): Promise<MemberPreviewResult> {
   const limit = await checkRateLimit(memberId, "linkPreview");
-  if (!limit.ok) return { ok: false, message: MESSAGES.rate_limited };
+  if (!limit.ok) return { ok: false, reason: "rate_limited", message: MESSAGES.rate_limited };
   const r = await fetchLinkPreview(rawUrl, timezone, deps);
-  return r.ok ? r : { ok: false, message: MESSAGES[r.reason] };
+  return r.ok ? r : { ok: false, reason: r.reason, message: MESSAGES[r.reason] };
 }
