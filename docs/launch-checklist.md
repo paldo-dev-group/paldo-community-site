@@ -28,6 +28,7 @@ Environment variables for **Production** (names only; values come from your dash
 | `DB_POOL_MAX` | small, for example `3` to `5` per instance, so many instances stay under the pooler cap |
 | `BACKUP_DATABASE_URL` | not on Vercel. Keep it on the machine that runs backups (port **5432**, session pooler or direct) |
 
+- [x] Release flow: feature → `staging` (own Vercel project, Production Branch `staging`) → `main`. New PRs target `staging`.
 - [ ] Preview deployments use the **staging** Supabase project and `APP_ENV=staging`, never production data.
 - [ ] Migrations and backups use port 5432; the running app uses 6543.
 - [ ] `DEV_SUPABASE_PROJECT_REF` is only for your own machine's `.env.local`. Do not set it in Vercel.

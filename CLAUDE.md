@@ -56,4 +56,6 @@ Scripts: `pnpm typecheck`, `pnpm lint`, `pnpm test` (unit, offline), `pnpm test:
 
 ## Git
 
+- **Release flow (set 2026-11-30):** feature branch → PR into `staging` → test on the staging site (own Vercel project, staging Supabase) → one PR `staging` → `main` for production. New PRs target `staging`, never `main` directly. Apply migrations to the staging database before testing, and to production before merging into `main`.
+
 The project is not yet a git repository. Initializing git, creating branches, and committing each need user approval. Never work directly on a protected branch once one exists.

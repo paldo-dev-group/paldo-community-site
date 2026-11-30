@@ -35,9 +35,12 @@ export function productionEnvProblems(env: Env): string[] {
       problems.push("NEXT_PUBLIC_APP_URL is not a valid URL");
     }
   }
-  // Vercel sets VERCEL_ENV itself: a real production deployment must be configured as production.
+  // Vercel sets VERCEL_ENV itself. A "production" deployment is either the live site (APP_ENV=production) or the
+  // staging project, whose own Production Branch is `staging` (APP_ENV=staging). Never "development".
   if (env.VERCEL_ENV === "production") {
-    if (appEnv !== "production") problems.push('APP_ENV must be "production" on a production deployment');
+    if (appEnv && appEnv !== "production" && appEnv !== "staging") {
+      problems.push('APP_ENV must be production or staging on a Vercel production deployment');
+    }
     if (appUrl && !appUrl.startsWith("https://")) problems.push("NEXT_PUBLIC_APP_URL must use https on a production deployment");
   } else if (env.VERCEL_ENV && appEnv === "production") {
     problems.push(`APP_ENV is "production" but this is a ${env.VERCEL_ENV} deployment; use APP_ENV=staging for previews`);
