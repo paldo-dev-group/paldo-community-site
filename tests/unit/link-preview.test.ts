@@ -59,6 +59,36 @@ describe("parsePreview", () => {
     expect(r.location).toBe("Online");
   });
 
+  describe("venue and street address", () => {
+    const loc = (location: unknown) => {
+      const ld = JSON.stringify({ "@type": "Event", startDate: "2026-12-05T18:00:00Z", location });
+      return parsePreview(head(`<script type="application/ld+json">${ld.replace(/</g, "\\u003c")}</script>`), TZ).location;
+    };
+    it("joins the venue name with a structured street address (country left out)", () => {
+      expect(loc({ "@type": "Place", name: "Co-Space", address: { "@type": "PostalAddress", streetAddress: "123 Ayala Ave", addressLocality: "Makati", addressRegion: "Metro Manila", addressCountry: "PH" } }))
+        .toBe("Co-Space, 123 Ayala Ave, Makati, Metro Manila");
+    });
+    it("accepts the address as plain text, with or without a name", () => {
+      expect(loc({ name: "Co-Space", address: "123 Ayala Ave, Makati" })).toBe("Co-Space, 123 Ayala Ave, Makati");
+      expect(loc({ address: "123 Ayala Ave, Makati" })).toBe("123 Ayala Ave, Makati");
+      expect(loc({ address: { streetAddress: "5 Rizal St", addressLocality: "Cebu" } })).toBe("5 Rizal St, Cebu");
+    });
+    it("does not repeat the name when the address already starts with it", () => {
+      expect(loc({ name: "Co-Space", address: "Co-Space, 123 Ayala Ave" })).toBe("Co-Space, 123 Ayala Ave");
+    });
+    it("keeps the name and drops address parts that do not fit in 120 characters", () => {
+      const out = loc({ name: "Co-Space", address: { streetAddress: "1 Short St", addressLocality: "L".repeat(200) } });
+      expect(out).toBe("Co-Space, 1 Short St");
+      expect(loc({ name: "N".repeat(300), address: "x" })?.length).toBe(120);
+    });
+    it("ignores odd shapes and non-text values", () => {
+      expect(loc({ name: "Hub", address: { streetAddress: 42, addressLocality: { a: 1 } } })).toBe("Hub");
+      expect(loc({ name: "Hub", address: [["x"]] })).toBe("Hub");
+      expect(loc([{ name: "First", address: "A St" }, { name: "Second" }])).toBe("First, A St");
+      expect(loc({ address: "\u202Eevil\u200B St" })).toBe("evil St");
+    });
+  });
+
   it("never guesses a date that has no offset, or only a day", () => {
     for (const d of ["2026-12-05T18:00:00", "2026-12-05", "next friday"]) {
       const ld = JSON.stringify({ "@type": "Event", startDate: d });
