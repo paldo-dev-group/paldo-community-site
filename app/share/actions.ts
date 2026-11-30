@@ -4,8 +4,7 @@ import { redirect } from "next/navigation";
 import { hasRole } from "@/lib/auth/roles";
 import { requireProfile } from "@/lib/auth/session";
 import { eventFormToRaw, type EventFormState } from "@/lib/events/form";
-import type { LinkPreview } from "@/lib/events/preview";
-import { previewLinkForMember } from "@/lib/events/preview/member";
+import { previewLinkForMember, type MemberPreviewResult } from "@/lib/events/preview/member";
 import { shareEvent } from "@/lib/events/service";
 import { publishEventDirectly } from "@/lib/moderation/service";
 import { parseEventInput } from "@/lib/validation/event";
@@ -37,12 +36,11 @@ export async function shareEventAction(_prev: EventFormState, fd: FormData): Pro
   redirect(`/my-events?shared=1${dup}`);
 }
 
-/** "Fill from link": reads title and date hints from the pasted page. Fetches only on this explicit request. */
-export async function previewEventLinkAction(
-  url: string,
-  timezone: string,
-): Promise<{ ok: true; preview: LinkPreview } | { ok: false; message: string }> {
+/** Step 1 of sharing: reads the pasted page for details. Fetches only on this explicit request. */
+export async function previewEventLinkAction(url: string, timezone: string): Promise<MemberPreviewResult> {
   const profile = await requireProfile(); // authorization happens here, not in the proxy
-  if (typeof url !== "string" || typeof timezone !== "string") return { ok: false, message: "That link isn't valid. It should start with https://" };
+  if (typeof url !== "string" || typeof timezone !== "string") {
+    return { ok: false, reason: "invalid_link", message: "That link isn't valid. It should start with https://" };
+  }
   return previewLinkForMember(profile.id, url.slice(0, 2100), timezone.slice(0, 64));
 }

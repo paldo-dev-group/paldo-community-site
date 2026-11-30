@@ -310,18 +310,18 @@ describe("link preview budget", () => {
       expect(await previewLinkForMember(m.id, "https://a.test/e", "Asia/Manila", deps)).toEqual({ ok: true, preview: { title: "Meetup" } });
     }
     const over = await previewLinkForMember(m.id, "https://a.test/e", "Asia/Manila", deps);
-    expect(over).toEqual({ ok: false, message: "You've used link fill a lot. Please wait a few minutes." });
+    expect(over).toEqual({ ok: false, reason: "rate_limited", message: "You've used link fill a lot. Please wait a few minutes." });
   });
 
   it("maps failures to calm messages", async () => {
     const { previewLinkForMember } = await import("@/lib/events/preview/member");
     const m = await fx.user("member");
     expect(await previewLinkForMember(m.id, "http://a.test/", "Asia/Manila", deps)).toEqual({
-      ok: false, message: "That link isn't valid. It should start with https://",
+      ok: false, reason: "invalid_link", message: "That link isn't valid. It should start with https://",
     });
     const blocked = { ...deps, resolve: async () => ["10.0.0.1"] };
     expect(await previewLinkForMember(m.id, "https://a.test/", "Asia/Manila", blocked)).toEqual({
-      ok: false, message: "We couldn't read details from that page. Please fill them in yourself.",
+      ok: false, reason: "unavailable", message: "We couldn't read details from that page. Please fill them in yourself.",
     });
   });
 });
