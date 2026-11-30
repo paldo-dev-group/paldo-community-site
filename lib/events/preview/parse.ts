@@ -87,13 +87,46 @@ function imageCandidates(image: unknown): unknown[] {
   return [image];
 }
 
-function locationName(loc: unknown): string | undefined {
-  if (typeof loc === "string") return loc;
-  if (Array.isArray(loc)) return locationName(loc[0]);
-  if (loc && typeof loc === "object" && typeof (loc as { name?: unknown }).name === "string") {
-    return (loc as { name: string }).name;
+const text = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+
+/** The pieces of a place, in reading order: venue name, then street, locality and region (the country is left out). */
+function placeParts(loc: unknown): string[] {
+  if (typeof loc === "string") return [loc];
+  if (Array.isArray(loc)) return placeParts(loc[0]);
+  if (!loc || typeof loc !== "object") return [];
+  const place = loc as { name?: unknown; address?: unknown };
+  const address = place.address;
+  const addressParts =
+    typeof address === "string"
+      ? [address]
+      : address && typeof address === "object" && !Array.isArray(address)
+        ? [(address as Record<string, unknown>).streetAddress, (address as Record<string, unknown>).addressLocality, (address as Record<string, unknown>).addressRegion].map(text)
+        : [];
+  return [text(place.name), ...addressParts].filter((x): x is string => x !== undefined);
+}
+
+/** "Venue, street, city" kept within `max` characters: the venue always stays, later parts are dropped when they do not fit. */
+function locationText(loc: unknown, max: number): string | undefined {
+  const parts: string[] = [];
+  for (const raw of placeParts(loc)) {
+    const part = tidy(raw, max);
+    if (!part) continue;
+    // An address that already starts with the venue name (or repeats an earlier part) adds nothing.
+    if (parts.some((p) => part.toLowerCase() === p.toLowerCase())) continue;
+    if (parts.length === 1 && part.toLowerCase().startsWith(parts[0].toLowerCase())) {
+      parts[0] = part;
+      continue;
+    }
+    parts.push(part);
   }
-  return undefined;
+  if (parts.length === 0) return undefined;
+  let out = parts[0].slice(0, max).trim();
+  for (const part of parts.slice(1)) {
+    const next = `${out}, ${part}`;
+    if (next.length > max) break;
+    out = next;
+  }
+  return out;
 }
 
 const MAX_IMAGE_URL = 2000;
@@ -222,7 +255,7 @@ export function parsePreview(html: string, timezone: string, baseUrl?: string): 
       if (!ev) continue;
       const startsAt = localTime(ev.startDate, tz);
       const endsAt = localTime(ev.endDate, tz);
-      const location = tidy(locationName(ev.location), MAX.location);
+      const location = locationText(ev.location, MAX.location);
       if (startsAt) preview.startsAt = startsAt;
       if (startsAt && endsAt) preview.endsAt = endsAt;
       if (location) preview.location = location;
