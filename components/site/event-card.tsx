@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EventCover } from "@/components/site/event-cover";
 import { Badge } from "@/components/ui/badge";
 import { FORMAT_LABEL, formatEventWhen, hostnameOf } from "@/lib/events/present";
 import type { PublicEvent } from "@/lib/events/queries";
@@ -13,6 +14,8 @@ export function EventCard({ event, headingLevel = 3 }: { event: PublicEvent; hea
         href={`/events/${event.slug}`}
         className="block rounded-lg border bg-card p-4 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
+        {/* The link already names the event, so the picture is decorative here. */}
+        <EventCover event={event} size="thumb" className="mb-3" decorative />
         <div className="flex flex-wrap items-center gap-2">
           <Heading className={`text-base font-semibold ${cancelled ? "line-through" : ""}`}>{event.title}</Heading>
           {cancelled && <Badge variant="destructive">Cancelled</Badge>}

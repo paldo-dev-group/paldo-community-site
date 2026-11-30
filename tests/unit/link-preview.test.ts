@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isBlockedAddress } from "@/lib/events/preview/address";
-import { fetchHtml, type FetchDeps } from "@/lib/events/preview/fetch";
-import { fetchLinkPreview } from "@/lib/events/preview";
+import { fetchBytes, fetchHtml, IMAGE_MAX_BYTES, IMAGE_TYPES, type FetchDeps } from "@/lib/events/preview/fetch";
+import sharp from "sharp";
+import { fetchLinkDetails } from "@/lib/events/preview";
 import { parsePreview } from "@/lib/events/preview/parse";
 
 describe("isBlockedAddress", () => {
@@ -204,21 +205,21 @@ describe("fetchHtml", () => {
   });
 });
 
-describe("fetchLinkPreview", () => {
+describe("fetchLinkDetails (page details)", () => {
   const PUBLIC = ["93.184.216.34"];
   const LD = '<script type="application/ld+json">{"@type":"Event","startDate":"2026-12-05T18:00:00+08:00"}</script>';
 
   it("rejects an invalid link without fetching", async () => {
     const { deps, requests } = fakeDeps({}, {});
     for (const u of ["", "http://a.test/", "https://127.0.0.1/", "not a url"]) {
-      expect(await fetchLinkPreview(u, "Asia/Manila", deps)).toEqual({ ok: false, reason: "invalid_link" });
+      expect(await fetchLinkDetails(u, "Asia/Manila", deps)).toEqual({ ok: false, reason: "invalid_link" });
     }
     expect(requests).toHaveLength(0);
   });
 
   it("fetches the normalized link (tracking parameters removed)", async () => {
     const { deps, requests } = fakeDeps({ "lu.ma": PUBLIC }, { "https://lu.ma/e/abc?ref=friend": page("<title>X</title>") });
-    const r = await fetchLinkPreview("https://lu.ma/e/abc?utm_source=fb&ref=friend#top", "Asia/Manila", deps);
+    const r = await fetchLinkDetails("https://lu.ma/e/abc?utm_source=fb&ref=friend#top", "Asia/Manila", deps);
     expect(r).toEqual({ ok: true, preview: { title: "X" } });
     expect(requests[0].url).toBe("https://lu.ma/e/abc?ref=friend");
   });
@@ -226,22 +227,22 @@ describe("fetchLinkPreview", () => {
   it("returns title, note and date when the page has them", async () => {
     const html = `<head><meta property="og:title" content="Paldo Meetup">${LD}</head>`;
     const { deps } = fakeDeps({ "a.test": PUBLIC }, { "https://a.test/": page(html) });
-    expect(await fetchLinkPreview("https://a.test/", "Asia/Manila", deps)).toEqual({
+    expect(await fetchLinkDetails("https://a.test/", "Asia/Manila", deps)).toEqual({
       ok: true, preview: { title: "Paldo Meetup", startsAt: "2026-12-05T18:00" },
     });
   });
 
   it("falls back to Asia/Manila for an unknown timezone", async () => {
     const { deps } = fakeDeps({ "a.test": PUBLIC }, { "https://a.test/": page(`<head>${LD}</head>`) });
-    const r = await fetchLinkPreview("https://a.test/", "Mars/Olympus", deps);
+    const r = await fetchLinkDetails("https://a.test/", "Mars/Olympus", deps);
     expect(r).toEqual({ ok: true, preview: { startsAt: "2026-12-05T18:00" } });
   });
 
   it("says unavailable when the page can't be fetched and nothing_found when it has no usable tags", async () => {
     const blocked = fakeDeps({ "a.test": ["10.0.0.1"] }, {});
-    expect(await fetchLinkPreview("https://a.test/", "Asia/Manila", blocked.deps)).toEqual({ ok: false, reason: "unavailable" });
+    expect(await fetchLinkDetails("https://a.test/", "Asia/Manila", blocked.deps)).toEqual({ ok: false, reason: "unavailable" });
     const empty = fakeDeps({ "a.test": PUBLIC }, { "https://a.test/": page("<html><body>Login required</body></html>") });
-    expect(await fetchLinkPreview("https://a.test/", "Asia/Manila", empty.deps)).toEqual({ ok: false, reason: "nothing_found" });
+    expect(await fetchLinkDetails("https://a.test/", "Asia/Manila", empty.deps)).toEqual({ ok: false, reason: "nothing_found" });
   });
 });
 
@@ -280,4 +281,156 @@ describe("isBlockedAddress extra ranges", () => {
   it.each(["64:ff9b:1::1", "::ffff:0:10.0.0.1", "2001:db8::1", "3fff::1", "198.51.100.7", "203.0.113.9", "192.88.99.1"])(
     "blocks %s", (ip) => expect(isBlockedAddress(ip)).toBe(true),
   );
+});
+
+describe("fetchBytes (images)", () => {
+  const PUBLIC = ["93.184.216.34"];
+  const rules = { accept: "image/jpeg,image/png,image/webp", types: IMAGE_TYPES, maxBytes: 1000 };
+  const bytes = (n: number) => new Uint8Array(n).fill(7);
+
+  it("returns the bytes, content type and final URL of an allowed image, and asks for images", async () => {
+    let accept = "";
+    const deps: FetchDeps = {
+      resolve: async () => PUBLIC,
+      request: async (o) => { accept = o.accept; return { status: 200, contentType: "image/jpeg", body: chunks(bytes(400)) }; },
+    };
+    const r = await fetchBytes("https://cdn.test/a.jpg", rules, deps);
+    expect(r).toMatchObject({ ok: true, contentType: "image/jpeg", finalUrl: "https://cdn.test/a.jpg" });
+    expect(r.ok && r.bytes.byteLength).toBe(400);
+    expect(accept).toBe("image/jpeg,image/png,image/webp");
+  });
+
+  it.each(["image/jpeg", "image/png", "image/webp", "IMAGE/PNG; charset=binary"])("accepts %s", async (contentType) => {
+    const { deps } = fakeDeps({ "cdn.test": PUBLIC }, { "https://cdn.test/a": page("", { contentType, body: chunks(bytes(10)) }) });
+    expect((await fetchBytes("https://cdn.test/a", rules, deps)).ok).toBe(true);
+  });
+
+  it.each(["text/html", "image/svg+xml", "image/gif", "image/avif", "application/octet-stream", ""])(
+    "refuses %s as the wrong type", async (contentType) => {
+      const { deps } = fakeDeps({ "cdn.test": PUBLIC }, { "https://cdn.test/a": page("", { contentType, body: chunks(bytes(10)) }) });
+      expect(await fetchBytes("https://cdn.test/a", rules, deps)).toEqual({ ok: false, reason: "wrong_type" });
+    },
+  );
+
+  it("stops at the byte limit it was given", async () => {
+    const { deps } = fakeDeps({ "cdn.test": PUBLIC }, { "https://cdn.test/a": page("", { contentType: "image/png", body: chunks(bytes(600), bytes(600)) }) });
+    expect(await fetchBytes("https://cdn.test/a", rules, deps)).toEqual({ ok: false, reason: "too_large" });
+  });
+
+  it("refuses a redirect to a blocked address before connecting", async () => {
+    const { deps, requests } = fakeDeps(
+      { "cdn.test": PUBLIC, "inside.test": ["169.254.169.254"] },
+      { "https://cdn.test/a": { status: 302, location: "https://inside.test/x.png", body: chunks() } },
+    );
+    expect(await fetchBytes("https://cdn.test/a", rules, deps)).toEqual({ ok: false, reason: "blocked" });
+    expect(requests.map((q) => q.url)).toEqual(["https://cdn.test/a"]);
+  });
+
+  it("allows images up to 5 MB by default for covers", () => {
+    expect(IMAGE_MAX_BYTES).toBe(5 * 1024 * 1024);
+  });
+
+  it("keeps fetchHtml's own failure name for a non-HTML page", async () => {
+    const { deps } = fakeDeps({ "a.test": PUBLIC }, { "https://a.test/": page("x", { contentType: "image/png" }) });
+    expect(await fetchHtml("https://a.test/", deps)).toEqual({ ok: false, reason: "not_html" });
+  });
+});
+
+describe("parsePreview cover image URL", () => {
+  const BASE = "https://events.test/e/42";
+  const img = (html: string, base: string | null = BASE) => parsePreview(head(html), TZ, base ?? undefined).image;
+
+  it("reads og:image, and falls back to og:image:secure_url then twitter:image", () => {
+    expect(img('<meta property="og:image" content="https://cdn.test/a.jpg">')).toBe("https://cdn.test/a.jpg");
+    expect(img('<meta property="og:image" content="http://cdn.test/a.jpg"><meta property="og:image:secure_url" content="https://cdn.test/b.jpg">'))
+      .toBe("https://cdn.test/b.jpg");
+    expect(img('<meta name="twitter:image" content="https://cdn.test/t.png">')).toBe("https://cdn.test/t.png");
+  });
+
+  it("resolves relative and protocol-relative URLs against the page address", () => {
+    expect(img('<meta property="og:image" content="/img/c.png">')).toBe("https://events.test/img/c.png");
+    expect(img('<meta property="og:image" content="c.png">')).toBe("https://events.test/e/c.png");
+    expect(img('<meta property="og:image" content="//cdn.test/p.webp">')).toBe("https://cdn.test/p.webp");
+  });
+
+  it("ignores relative URLs when the page address is unknown", () => {
+    expect(img('<meta property="og:image" content="/img/c.png">', null)).toBeUndefined();
+    expect(img('<meta property="og:image" content="https://cdn.test/a.jpg">', null)).toBe("https://cdn.test/a.jpg");
+  });
+
+  it.each(["http://cdn.test/a.jpg", "data:image/png;base64,AAAA", "javascript:alert(1)", "ftp://cdn.test/a.jpg", "https://user:pw@cdn.test/a.jpg", "", `https://cdn.test/${"a".repeat(2100)}`])(
+    "never offers %s", (value) => {
+      expect(img(`<meta property="og:image" content="${value}">`)).toBeUndefined();
+    },
+  );
+
+  it("uses the Event image in JSON-LD (string, array, or object with url) when the meta tags have none", () => {
+    for (const image of ["https://cdn.test/ld.jpg", ["https://cdn.test/ld.jpg", "https://cdn.test/other.jpg"], { "@type": "ImageObject", url: "https://cdn.test/ld.jpg" }]) {
+      const ld = JSON.stringify({ "@type": "Event", startDate: "2026-12-05T18:00:00+08:00", image });
+      expect(img(`<script type="application/ld+json">${ld}</script>`)).toBe("https://cdn.test/ld.jpg");
+    }
+  });
+
+  it("prefers the meta image over JSON-LD", () => {
+    const ld = JSON.stringify({ "@type": "Event", image: "https://cdn.test/ld.jpg" });
+    expect(img(`<meta property="og:image" content="https://cdn.test/og.jpg"><script type="application/ld+json">${ld}</script>`))
+      .toBe("https://cdn.test/og.jpg");
+  });
+
+  it("does not make an empty result look non-empty", () => {
+    expect(parsePreview(head("<title>x</title>"), TZ, BASE)).toEqual({ title: "x" });
+  });
+});
+
+describe("fetchLinkDetails (page details plus cover)", () => {
+  const PUBLIC = ["93.184.216.34"];
+  const PAGE = '<head><meta property="og:title" content="Paldo Meetup"><meta property="og:image" content="https://cdn.test/cover.png"></head>';
+  const png = (w: number, h: number) => sharp({ create: { width: w, height: h, channels: 3, background: { r: 10, g: 140, b: 90 } } }).png().toBuffer();
+  const image = async (w = 1300, h = 700, extra: Partial<Reply> = {}): Promise<Reply> =>
+    ({ status: 200, contentType: "image/png", body: chunks(await png(w, h)), ...extra });
+
+  it("returns the page details and a processed cover, without exposing the page's image address", async () => {
+    const { deps, requests } = fakeDeps({ "a.test": PUBLIC, "cdn.test": PUBLIC }, {
+      "https://a.test/e": page(PAGE), "https://cdn.test/cover.png": await image(),
+    });
+    const r = await fetchLinkDetails("https://a.test/e", "Asia/Manila", deps);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.preview).toEqual({ title: "Paldo Meetup" });
+    expect(r.cover).toBeDefined();
+    const meta = await sharp(r.cover!.large).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["webp", 1200, 630]);
+    expect(requests.map((q) => q.url)).toEqual(["https://a.test/e", "https://cdn.test/cover.png"]);
+  });
+
+  it.each([
+    ["a missing image", async () => ({ status: 404, contentType: "text/html", body: chunks("nope") }) as Reply],
+    ["an HTML page instead of an image", async () => page("<html>login</html>")],
+    ["a tiny logo", async () => image(120, 120)],
+    ["an image that is not a real picture", async () => ({ status: 200, contentType: "image/png", body: chunks("not a png") }) as Reply],
+  ])("still returns the details when the cover is %s", async (_name, reply) => {
+    const { deps } = fakeDeps({ "a.test": PUBLIC, "cdn.test": PUBLIC }, { "https://a.test/e": page(PAGE), "https://cdn.test/cover.png": await reply() });
+    const r = await fetchLinkDetails("https://a.test/e", "Asia/Manila", deps);
+    expect(r).toEqual({ ok: true, preview: { title: "Paldo Meetup" } });
+  });
+
+  it("never connects to an image address that resolves to a private network", async () => {
+    const { deps, requests } = fakeDeps({ "a.test": PUBLIC, "cdn.test": ["10.0.0.5"] }, { "https://a.test/e": page(PAGE) });
+    const r = await fetchLinkDetails("https://a.test/e", "Asia/Manila", deps);
+    expect(r).toEqual({ ok: true, preview: { title: "Paldo Meetup" } });
+    expect(requests.map((q) => q.url)).toEqual(["https://a.test/e"]);
+  });
+
+  it("is still ok when the page has only a cover and no text details", async () => {
+    const onlyImage = '<head><meta property="og:image" content="https://cdn.test/cover.png"></head>';
+    const { deps } = fakeDeps({ "a.test": PUBLIC, "cdn.test": PUBLIC }, { "https://a.test/e": page(onlyImage), "https://cdn.test/cover.png": await image() });
+    const r = await fetchLinkDetails("https://a.test/e", "Asia/Manila", deps);
+    expect(r.ok && r.cover !== undefined && Object.keys(r.preview).length === 0).toBe(true);
+  });
+
+  it("keeps the same failures as fetchLinkDetails for bad links and unreadable pages", async () => {
+    const { deps } = fakeDeps({ "a.test": ["10.0.0.1"] }, {});
+    expect(await fetchLinkDetails("http://a.test/", "Asia/Manila", deps)).toEqual({ ok: false, reason: "invalid_link" });
+    expect(await fetchLinkDetails("https://a.test/", "Asia/Manila", deps)).toEqual({ ok: false, reason: "unavailable" });
+  });
 });

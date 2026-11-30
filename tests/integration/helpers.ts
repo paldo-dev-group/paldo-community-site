@@ -1,8 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
-import { eq, inArray, or } from "drizzle-orm";
+import { eq, inArray, like, or } from "drizzle-orm";
 import type { Profile } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
-import { announcementDestinations, announcementJobs, auditLogs, events, profiles, reports } from "@/lib/db/schema";
+import { announcementDestinations, announcementJobs, auditLogs, cleanupTasks, events, profiles, reports } from "@/lib/db/schema";
 import { parseEventUrl } from "@/lib/events/url";
 import type { ParsedEvent } from "@/lib/validation/event";
 
@@ -73,13 +73,25 @@ export class Fixture {
     }
   }
 
+  /** Cover files live in Storage too: remove what the tests uploaded, and any cleanup tasks that point at them. */
+  private async removeCoverFiles(eventIds: string[]) {
+    const bucket = admin.storage.from("event-covers");
+    for (const id of eventIds) {
+      const { data: files } = await bucket.list(id, { limit: 1000 });
+      if (files?.length) await bucket.remove(files.map((f) => `${id}/${f.name}`));
+      await db.delete(cleanupTasks).where(like(cleanupTasks.path, `${id}/%`));
+    }
+  }
+
   async cleanup() {
     if (this.userIds.length) {
       const own = await db.select({ id: events.id }).from(events).where(inArray(events.creatorId, this.userIds));
       await this.removeRecapFiles([...new Set([...this.eventIds, ...own.map((o) => o.id)])]);
+      await this.removeCoverFiles([...new Set([...this.eventIds, ...own.map((o) => o.id)])]);
       await db.delete(reports).where(inArray(reports.handledBy, this.userIds)); // handled_by has no cascade
     } else {
       await this.removeRecapFiles(this.eventIds);
+      await this.removeCoverFiles(this.eventIds);
     }
     if (this.eventIds.length) {
       await db.delete(auditLogs).where(or(inArray(auditLogs.entityId, this.eventIds)));

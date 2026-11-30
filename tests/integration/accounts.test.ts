@@ -313,6 +313,30 @@ describe("link preview budget", () => {
     expect(over).toEqual({ ok: false, reason: "rate_limited", message: "You've used link fill a lot. Please wait a few minutes." });
   });
 
+  it("hands the cover to the browser as a small WebP data URL and never the page's own image address", async () => {
+    const sharp = (await import("sharp")).default;
+    const png = await sharp({ create: { width: 1300, height: 700, channels: 3, background: { r: 10, g: 140, b: 90 } } }).png().toBuffer();
+    const pageHtml = '<head><meta property="og:title" content="Meetup"><meta property="og:image" content="https://cdn.test/c.png"></head>';
+    const withCover = {
+      resolve: async () => ["93.184.216.34"],
+      request: async ({ url }: { url: URL }) => url.hostname === "cdn.test"
+        ? { status: 200, contentType: "image/png", body: (async function* () { yield png; })() }
+        : { status: 200, contentType: "text/html", body: (async function* () { yield new TextEncoder().encode(pageHtml); })() },
+    };
+    const { previewLinkForMember } = await import("@/lib/events/preview/member");
+    const m = await fx.user("member");
+    const r = await previewLinkForMember(m.id, "https://a.test/e", "Asia/Manila", withCover);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.preview).toEqual({ title: "Meetup" });
+    expect(r.cover?.dataUrl.startsWith("data:image/webp;base64,")).toBe(true);
+    expect(JSON.stringify(r)).not.toContain("cdn.test");
+    const decoded = Buffer.from(r.cover!.dataUrl.split(",")[1], "base64");
+    const meta = await sharp(decoded).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["webp", 1200, 630]);
+    expect(decoded.length).toBeLessThan(300 * 1024);
+  });
+
   it("maps failures to calm messages", async () => {
     const { previewLinkForMember } = await import("@/lib/events/preview/member");
     const m = await fx.user("member");

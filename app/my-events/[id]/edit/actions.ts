@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireProfile } from "@/lib/auth/session";
 import { eventFormToRaw, type EventFormState } from "@/lib/events/form";
+import { applyCoverInput } from "@/lib/events/cover";
+import { readCoverInput } from "@/lib/events/cover-input";
 import { editEvent } from "@/lib/events/service";
 import { parseEventInput } from "@/lib/validation/event";
 
@@ -27,8 +29,11 @@ export async function editEventAction(_prev: EventFormState, fd: FormData): Prom
   const raw = eventFormToRaw(fd);
   const parsed = parseEventInput(raw, { requireFutureStart: false });
   if (!parsed.ok) return { errors: parsed.errors, values: raw };
+  const coverInput = await readCoverInput(fd);
+  if (!coverInput.ok) return { errors: { cover: [coverInput.message] }, values: raw };
 
   const r = await editEvent(profile, id.data, parsed.data);
   if (!r.ok) return { message: ERRORS[r.error], values: raw };
-  redirect(`/my-events?edited=${r.outcome}`);
+  const coverNote = (await applyCoverInput(profile, id.data, coverInput)) ? "" : "&coverFailed=1";
+  redirect(`/my-events?edited=${r.outcome}${coverNote}`);
 }

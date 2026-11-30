@@ -143,6 +143,10 @@ export const events = pgTable(
     format: eventFormatEnum("format"),
     location: text("location"),
     note: text("note"),
+    // Cover image: processed WebP files in the public `event-covers` bucket. All three are set together, or none.
+    coverPath: text("cover_path"),
+    coverThumbPath: text("cover_thumb_path"),
+    coverOrigin: text("cover_origin"), // 'link' = copied from the event page, 'upload' = uploaded by a member
     isPaldoOrganized: boolean("is_paldo_organized").notNull().default(false),
     status: eventStatusEnum("status").notNull().default("pending_review"),
     showAttribution: boolean("show_attribution").notNull().default(true),
@@ -163,6 +167,10 @@ export const events = pgTable(
     check("events_title_len", sql`char_length(${t.title}) between 1 and 120`),
     check("events_note_len", sql`${t.note} is null or char_length(${t.note}) <= 280`),
     check("events_location_len", sql`${t.location} is null or char_length(${t.location}) <= 120`),
+    check(
+      "events_cover_all_or_none",
+      sql`(${t.coverPath} is null and ${t.coverThumbPath} is null and ${t.coverOrigin} is null) or (${t.coverPath} is not null and ${t.coverThumbPath} is not null and ${t.coverOrigin} is not null and ${t.coverOrigin} in ('link', 'upload'))`,
+    ),
   ],
 ).enableRLS();
 

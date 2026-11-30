@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { EmptyState } from "@/components/site/event-card";
+import { EventCover } from "@/components/site/event-cover";
 import { Notice } from "@/components/site/notice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import {
   listManageableEvents, listPendingReview, listPendingRevisions, type EventRow, type RevisionItem,
 } from "@/lib/events/queries";
 import {
-  approveAction, approveRevisionAction, cancelEventAction, rejectAction, rejectRevisionAction,
+  approveAction, approveRevisionAction, removeCoverAction, cancelEventAction, rejectAction, rejectRevisionAction,
   requestChangesAction, restoreAction, unpublishAction,
 } from "./actions";
 
@@ -70,6 +71,15 @@ async function Queue({ searchParams }: { searchParams: SP }) {
         {pending.length === 0 && <EmptyState title="Nothing waiting for review" />}
         {pending.map((e) => (
           <article key={e.id} className="rounded-lg border p-4">
+            {e.coverPath && (
+              <div className="mb-3 flex max-w-sm flex-col gap-2">
+                <EventCover event={e} size="thumb" />
+                <form>
+                  <input type="hidden" name="eventId" value={e.id} />
+                  <Button type="submit" formAction={removeCoverAction} variant="outline" size="sm">Remove cover image</Button>
+                </form>
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-semibold">{e.title}</h3>
               {e.format && <Badge variant="secondary">{FORMAT_LABEL[e.format]}</Badge>}
@@ -155,6 +165,13 @@ function ManageRow({ e }: { e: EventRow }) {
         <Link href={`/events/${e.slug}`} className="font-semibold hover:underline">{e.title}</Link>
         <Badge variant={e.status === "published" ? "default" : "outline"}>{STATUS_LABEL[e.status]}</Badge>
       </div>
+      {e.coverPath && (
+        <form className="mt-2 flex items-center gap-3">
+          <input type="hidden" name="eventId" value={e.id} />
+          <div className="w-32"><EventCover event={e} size="thumb" /></div>
+          <Button type="submit" formAction={removeCoverAction} variant="outline" size="sm">Remove cover image</Button>
+        </form>
+      )}
       <p className="text-sm text-muted-foreground">{formatEventWhen(e.startsAt, e.endsAt, e.timezone)}</p>
       <form className="mt-3 flex flex-wrap items-center gap-2">
         <input type="hidden" name="eventId" value={e.id} />

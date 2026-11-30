@@ -66,6 +66,12 @@ export async function cleanup(titlePrefix: string) {
       const { data: files } = await recaps.list(id, { limit: 1000 });
       if (files?.length) await recaps.remove(files.map((f) => `${id}/${f.name}`));
     }
+    const covers = admin.storage.from("event-covers");
+    for (const id of ids) {
+      const { data: files } = await covers.list(id, { limit: 1000 });
+      if (files?.length) await covers.remove(files.map((f) => `${id}/${f.name}`));
+    }
+    await sql`delete from cleanup_tasks where path like any(${ids.map((i) => `${i}/%`)})`;
     await sql`delete from audit_logs where entity_id = any(${ids})`;
     await sql`delete from events where id = any(${ids})`;
   }
