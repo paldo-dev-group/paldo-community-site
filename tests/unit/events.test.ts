@@ -6,7 +6,7 @@ import {
   InvalidTransitionError, assertTransition, canTransition, changedMaterialFields,
 } from "@/lib/events/transitions";
 import { parseEventUrl } from "@/lib/events/url";
-import { parseEventInput } from "@/lib/validation/event";
+import { cleanText, parseEventInput } from "@/lib/validation/event";
 
 describe("parseEventUrl", () => {
   it("strips tracking params and fragments but keeps meaningful ones", () => {
@@ -218,5 +218,21 @@ describe("present helpers", () => {
   it("extracts a display hostname", () => {
     expect(hostnameOf("https://www.lu.ma/e/abc")).toBe("lu.ma");
     expect(hostnameOf("garbage")).toBe("");
+  });
+});
+
+describe("cleanText hidden characters", () => {
+  it.each([
+    ["zero-width space", "\u200B"], ["left-to-right mark", "\u200E"], ["right-to-left mark", "\u200F"],
+    ["bidi embedding and override", "\u202A\u202B\u202C\u202D\u202E"],
+    ["bidi isolates", "\u2066\u2067\u2068\u2069"], ["arabic letter mark", "\u061C"],
+    ["soft hyphen", "\u00AD"], ["mongolian vowel separator", "\u180E"],
+    ["word joiner", "\u2060"], ["byte order mark", "\uFEFF"], ["control characters", "\u0000\u0007\u001F\u007F"],
+  ])("removes %s", (_name, chars) => {
+    expect(cleanText(`Paldo${chars} Meetup`)).toBe("Paldo Meetup");
+  });
+
+  it("keeps normal text, including Arabic and Hebrew letters and emoji", () => {
+    expect(cleanText("مرحبا שלום Paldo 🎉")).toBe("مرحبا שלום Paldo 🎉");
   });
 });

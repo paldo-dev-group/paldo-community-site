@@ -34,7 +34,7 @@ Next.js, Supabase, and Vercel APIs change often: read the current official docs 
 - **Uploads** (avatars, recap photos): validate by file signature, enforce size/count limits, re-encode server-side, strip all EXIF/GPS, keep in a private staging bucket until processed. Deleting content deletes its files.
 - **Social link detection** is server-side on the parsed hostname (exact, `www.`, or approved subdomain). Never substring matching. HTTPS only; reject `javascript:`/`data:`.
 - **Privacy:** attendee names are visible only to signed-in members (guests see counts). Profiles are members-only unless the member opts in to public (pending D12).
-- **No server-side fetching of user-submitted URLs** in v1. The outbound `/go` redirect only uses the stored URL.
+- **Only `lib/events/preview/` may fetch a user-submitted URL**, and only for the share form's "Fill from link" prefill (approved 2026-11-30): https and port 443 only, every resolved address public, connect to the checked address, max 3 redirects each re-checked, 5 s, 512 KB, HTML only, rate-limited per member, nothing stored. Any other fetch of a user URL is forbidden. The outbound `/go` redirect only uses the stored URL.
 - **Time:** store UTC plus an IANA timezone (default `Asia/Manila`); always display the timezone. Past/upcoming is derived from timestamps, not stored.
 - **No WhatsApp bot** (WAHA, Baileys, whatsapp-web.js) in v1. Never require members to connect personal WhatsApp accounts. Never send staging/test messages to the production group.
 - Hidden or deleted content must be excluded from every public and member query.
