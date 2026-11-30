@@ -39,6 +39,10 @@ test("manual path: upload a cover, submit, and it is stored on the event", async
   const [row] = await sql`select cover_path, cover_thumb_path, cover_origin from events where creator_id = ${me.id} and title = ${title}`;
   expect(row.cover_origin).toBe("upload");
   expect(row.cover_path).toMatch(/\.webp$/);
+
+  // The member sees the cover on their My events row.
+  const mine = page.locator("li").filter({ hasText: title });
+  await expect(mine.getByRole("img", { name: `Cover image for ${title}` })).toBeVisible();
 });
 
 test("a file that is not an image is refused with a plain message and nothing is saved", async ({ browser }) => {
@@ -66,6 +70,8 @@ test("no cover is fine; remove after choosing returns to no cover", async ({ bro
   await expect(page).toHaveURL(/\/my-events\?shared=1/, { timeout: 60_000 });
   const [row] = await sql`select cover_path from events where creator_id = ${me.id} and title = ${title}`;
   expect(row.cover_path).toBeNull();
+  await expect(page.locator("li").filter({ hasText: title })).toBeVisible();
+  await expect(page.getByRole("img", { name: `Cover image for ${title}` })).toHaveCount(0); // placeholder, not a broken image
 });
 
 test("a moderator sees the cover on the review page and can remove it; the file is deleted", async ({ browser }) => {

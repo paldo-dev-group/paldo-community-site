@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { EmptyState } from "@/components/site/event-card";
+import { EventCover } from "@/components/site/event-cover";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { requireProfile } from "@/lib/auth/session";
@@ -71,7 +72,9 @@ async function MyEvents({ searchParams }: { searchParams: SP }) {
           {events.map((e) => {
             const canEdit = ["pending_review", "changes_requested", "published"].includes(e.status);
             return (
-              <li key={e.id} className="rounded-lg border p-4">
+              <li key={e.id} className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row">
+                <div className="w-full shrink-0 sm:w-40"><EventCover event={e} size="thumb" /></div>
+                <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <Link href={`/events/${e.slug}`} className="font-semibold hover:underline">{e.title}</Link>
                   <Badge variant={STATUS_TONE[e.status]}>{STATUS_LABEL[e.status]}</Badge>
@@ -103,6 +106,7 @@ async function MyEvents({ searchParams }: { searchParams: SP }) {
                       <Button type="submit" variant="destructive" size="sm">Mark cancelled</Button>
                     </form>
                   )}
+                </div>
                 </div>
               </li>
             );
