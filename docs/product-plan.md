@@ -166,7 +166,7 @@ Every event is a link to an event page hosted elsewhere (Luma, Meetup, Facebook,
 | Show "Shared by me" | No | Default on (members are already identifiable in the community); can be turned off |
 | Ask moderators to announce in WhatsApp | No | Default on; the moderator decides |
 
-No server-side fetching of the link in v1 (no SSRF surface, no scraping). Event pages and WhatsApp previews use a generated Open Graph image built from the title and date. Auto-filling title/date from the link may be added later behind a hardened fetcher (block private IPs, re-validate redirects and DNS, size/time limits, treat content as untrusted).
+Event pages and WhatsApp previews use a generated Open Graph image built from the title and date. **Link prefill (approved 2026-11-30, v1.4):** a "Fill from link" button on the *share* form (not the edit form) asks the server to read the pasted page and fills only empty fields: title (`og:title`), note (`og:description`), and start/end/location when the page publishes a schema.org Event date with a timezone offset. Everything is untrusted, cleaned, capped, plain text, and nothing is stored. The fetcher (`lib/events/preview/`) allows https and port 443 only, requires every resolved address to be public (blocks private, loopback, link-local and metadata ranges, IPv4-mapped and NAT64 forms), connects to the address it checked, follows at most 3 redirects (each checked again), times out at 5 s, reads at most 512 KB, accepts HTML only, sends no cookies, and is limited to 10 uses per member per 10 minutes. Cover images are not fetched (possible later option).
 
 ### 6.3 Lifecycle
 
@@ -369,7 +369,7 @@ If built: a worker on an always-on host (co-located with the provider) leases jo
 - Markdown rendered with a restricted renderer (no raw HTML).
 - Uploads (avatars, recap photos): allow-listed types, signature validation, size limits, server-side re-encode with metadata stripped, uploads via short-lived signed URLs to a private staging bucket, moved to the public bucket only after processing.
 - Limits enforced in the database: e.g. max 3 pending event shares and 5 shares per day per member; photo limits in §8.
-- No server-side fetching of user URLs in v1.
+- Server-side fetching of a user URL happens only in the link-prefill fetcher (§6.2); `/go` never fetches.
 - Separate Supabase projects and OAuth apps for staging and production; exact-match redirect URLs.
 - Admins can suspend accounts; moderators can unpublish events and hide posts, photos, and avatars immediately.
 
@@ -612,6 +612,7 @@ Test layers: unit (validation, URL normalization, social platform detection, tem
 | v1.2 | Generic `reports` table and reports queue | Needed for photos, posts, and profiles |
 | v1.2 | Announcement template links to the event page to drive attendance | Supports the Going feature |
 | v1.3 | Self-service account deletion, admin suspend and reinstate, per-member rate limits in Postgres, startup environment checks | Slice 5 launch readiness. Suspended members' published events stay public with the name hidden (owner decision) |
+| v1.4 | Link prefill on the share form via a hardened fetcher (reverses the v1 no-fetch rule for this module only) | Saves members typing; founder approved option A on 2026-11-30 |
 
 ## 19. Definition of done (v1)
 

@@ -27,5 +27,5 @@ export default function SharePage() {
 
 async function ShareForm() {
   await requireProfile();
-  return <EventForm action={shareEventAction} initial={EMPTY} submitLabel="Submit for review" />;
+  return <EventForm action={shareEventAction} initial={EMPTY} submitLabel="Submit for review" prefill />;
 }

@@ -9,7 +9,7 @@ Items marked **(you)** need an account, a decision, or access only you have.
 - [ ] **(you)** Paid plan with daily backups; point-in-time recovery if the budget allows (see `docs/operations.md`).
 - [ ] **(you)** Authentication > Sign In / Providers: turn **off** "Allow anonymous sign-ins" and **off** email sign-up. Only Google and GitHub stay on.
 - [ ] **(you)** Authentication > URL Configuration: set the Site URL to the production address and list the **exact** redirect URL(s) (`https://<domain>/auth/callback`). No wildcards.
-- [ ] **(you)** Create separate Google and GitHub OAuth apps for production and staging, each with its own callback URL.
+- [ ] **(you)** Create separate Google and GitHub OAuth apps for production and staging, each with its own callback URL. Step by step: `docs/oauth-setup.md`.
 - [ ] Apply migrations to the production project (`pnpm db:migrate` with the production `DATABASE_URL`, run from a trusted machine, never from CI logs).
 - [ ] Create the storage buckets: `APP_ENV=production CONFIRM_SUPABASE_PROJECT_REF=<production project ref> pnpm db:storage` with the production keys in the environment. The script refuses unless the ref you type matches the URL. Repeat for staging.
 - [ ] Confirm every table has Row Level Security enabled and no grants to `anon` or `authenticated` (the DB tests check the public key reads nothing).
@@ -37,7 +37,7 @@ Environment variables for **Production** (names only; values come from your dash
 
 The app limits what signed-in members can do (rate limits in Postgres). Anonymous traffic is limited at the platform:
 
-- [ ] **(you)** Vercel dashboard > Firewall > add a rule: for paths starting with `/go`, `/api` and `/auth` (sign-in), **rate limit** to a modest number of requests per minute per IP (for example 60 per minute), action "Too Many Requests". Start in "log" mode for a few days, check it blocks nothing real, then switch it to enforce.
+- [~] **(you)** *Created 2026-11-30 in LOG mode (rule `rule_rate_limit_go_api_auth_Ds7FFe`, 60 requests per 60 s per IP, verified with `vercel firewall rules inspect`). Still to do: review Firewall > Activity after a few days, then switch it to enforce.* Vercel dashboard > Firewall > add a rule: for paths starting with `/go`, `/api` and `/auth` (sign-in), **rate limit** to a modest number of requests per minute per IP (for example 60 per minute), action "Too Many Requests". Start in "log" mode for a few days, check it blocks nothing real, then switch it to enforce.
 - [ ] **(you)** Turn on Vercel's Attack Challenge Mode only if you are actually under attack.
 
 The app deliberately stores no IP addresses; the platform does this part.
@@ -59,6 +59,7 @@ The app deliberately stores no IP addresses; the platform does this part.
 ## 5. Final checks on the live site
 
 - [ ] Sign in with Google and with GitHub; finish onboarding; share an event; approve it; post the announcement from the share queue.
+- [ ] On **staging**, press "Fill from link" on the share form with one real Luma link and one real Meetup link (and a Facebook event to see the graceful failure). Confirms Vercel allows the outbound request and the fetcher reads real pages.
 - [ ] Mark Going; post a recap with a photo; report it; hide it as a moderator.
 - [ ] Download the calendar file (`/calendar.ics`); open `/sitemap.xml` and `/robots.txt`.
 - [ ] Delete a throwaway test account from **Settings > Account and deletion** and confirm the profile, photos and recaps are gone and the shared event stays without a name.

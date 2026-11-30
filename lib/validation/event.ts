@@ -6,8 +6,8 @@ export const EVENT_FORMATS = ["online", "in_person", "hybrid"] as const;
 export type EventFormat = (typeof EVENT_FORMATS)[number];
 export const DEFAULT_TIMEZONE = "Asia/Manila";
 
-// Control characters, bidi overrides, and zero-width characters.
-const UNSAFE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f​-‏‪-‮⁠﻿]/g;
+// Control characters, soft hyphen, and invisible or direction-changing characters (zero-width, bidi marks, embeddings, overrides, isolates).
+const UNSAFE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g;
 
 export function cleanText(value: string, multiline = false): string {
   const t = value.replace(UNSAFE, "");

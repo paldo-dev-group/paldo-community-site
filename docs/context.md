@@ -151,3 +151,24 @@ NOT fixed (reported, owner declined for now): M3 post-commit file and auth-accou
 - **Suspended members can delete their own account:** `requireProfileOrSuspended` is used only by `/settings/account`; the sign-in "account not available" message links to it. The rest of the site stays closed to them.
 - **Rate-limit window edge:** limiter now uses a sliding estimate over the current and previous windows (`lib/rate-limit/estimate.ts`), so a burst across a boundary can't double the budget.
 Verified: lint, typecheck, 169 unit, 98 DB, 15 E2E pass. `pnpm build` not run (dev server on port 3000 still running). Apply migration 0006 to staging/production deliberately.
+
+## Staging and production setup (2026-11-30)
+- Owner is setting up separate staging and production Supabase projects, Google and GitHub OAuth apps per environment, and Vercel variables. New guide: `docs/oauth-setup.md` (linked from `docs/launch-checklist.md`; uncommitted).
+- Staging database migration reported done by the owner. Production migration, storage buckets (`pnpm db:storage` with `CONFIRM_SUPABASE_PROJECT_REF`), first admin and announcement destination are NOT confirmed. Run from a separate terminal so the database password never enters chat.
+- Vercel was building the old `slice-1` branch because the GitHub repo's default branch is `slice-1`. A production deployment from `main` (`e9dac69`) is now Ready. Owner still needs to set the GitHub default branch and the Vercel Production Branch to `main`.
+- `NEXT_PUBLIC_APP_URL` is one variable scoped to Production and Preview with the same value; split when staging has its own address.
+- Sign-in bug found: Supabase Site URL and Redirect URL used `http://`; the app requests `https://` and appends `?next=`, so the redirect entry must be `https://<site>/auth/callback**` (exact entries do not match). Symptom: landing on `/?code=...` still signed out. Retry result not yet reported; check staging for the same typo.
+- Open question: a dummy user for development (A: dev-only seed of fake members/events; B: second GitHub account). Owner has not chosen; no dev-only login shortcut recommended.
+- Vault notes saved: `Werald AI Vault/02 Projects/PaldoDevelopersGroup/` (Overview, Current-State, Decisions, Backlog).
+- Owner reports (2026-11-30): staging and production are working; Supabase auth settings, sign-in redirects, the `main` branch settings and production Vercel variables are done.
+- Firewall: rate-limit rule created by the owner and verified via Vercel CLI (installed globally, project linked): paths `/go`, `/api`, `/auth`, 60 requests per 60 s per IP, keyed by IP, **log mode only**. Next: review activity, then enforce.
+- Announcement destination SQL (production `Paldo Events`, staging fake label) was given to the owner; **not yet confirmed as run**.
+
+## Link prefill ("Fill from link") — branch `feature/link-prefill`, NOT committed (2026-11-30)
+- Approved by the owner (option A): reverses the v1 no-fetch rule for **one module only**. `CLAUDE.md`, plan §6.2/§11 and the change log (v1.4) say so. Plan: `docs/superpowers/plans/2026-11-30-link-prefill.md`. No new dependency, no migration, nothing fetched is stored.
+- Code: `lib/events/preview/{address,fetch,parse,index,member}.ts`; `previewEventLinkAction` in `app/share/actions.ts`; `components/site/link-prefill.tsx`; `prefill` prop on `EventForm` (share form only, not edit); `linkPreview` budget (10 per 10 min per member) in `lib/rate-limit`.
+- Fetcher: https and 443 only, all resolved addresses must be public (default-deny IPv6 outside 2000::/3), socket connects to the checked address, 3 redirects each re-checked, 5 s, 512 KB, HTML only.
+- Independent read-only security review: one High (regex backtracking in the parser could stall the server for tens of seconds on a hostile page). Fixed with a single-pass scanner and a work budget; 9 hostile-input timing tests added (each RED before, GREEN after). Also fixed Low L2 (extra IPv4/IPv6 ranges). L1 fixed afterwards at the owner's request: shared `cleanText` now also strips bidi isolates U+2066-2069, U+061C, U+00AD and U+180E (affects manual entry too; 11 unit tests, 4 RED first; the regex now uses `\u` escapes, no raw invisible characters). **Not fixed:** L3 only the first resolved address is tried (functional, not security).
+- Verified: lint, typecheck, 258 unit, 100 DB (full run, before the parser rewrite; the 2 link tests re-run after it), 17 E2E (real fetch of example.com) all pass. **Not run:** `pnpm build` (dev server holds `.next`), real Luma/Meetup/Facebook pages, behaviour on Vercel (outbound networking unconfirmed; see launch checklist section 5).
+- Deviation noted: the Task 5 DB test and the Task 6 E2E test were written after/alongside the code, not watched failing first.
+- Next: owner decides commit, push and PR; then try real links on staging. The UI/UX redesign is on hold until this lands.

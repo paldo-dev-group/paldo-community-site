@@ -1,0 +1,283 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { isBlockedAddress } from "@/lib/events/preview/address";
+import { fetchHtml, type FetchDeps } from "@/lib/events/preview/fetch";
+import { fetchLinkPreview } from "@/lib/events/preview";
+import { parsePreview } from "@/lib/events/preview/parse";
+
+describe("isBlockedAddress", () => {
+  const blocked = [
+    "127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254",
+    "100.64.0.1", "0.0.0.0", "224.0.0.1", "255.255.255.255", "::1", "::", "fe80::1", "fc00::1",
+    "fd12::1", "::ffff:10.0.0.1", "::ffff:7f00:1", "64:ff9b::a00:1", "2002:7f00:1::1", "2001:0:4136:e378:8000:63bf:3fff:fdd2", "not-an-ip",
+  ];
+  const allowed = ["93.184.216.34", "172.15.0.1", "172.32.0.1", "2606:4700:4700::1111", "2002:5db8:d822::1"];
+
+  it.each(blocked)("blocks %s", (ip) => expect(isBlockedAddress(ip)).toBe(true));
+  it.each(allowed)("allows %s", (ip) => expect(isBlockedAddress(ip)).toBe(false));
+});
+
+const head = (inner: string) => `<html><head>${inner}</head><body></body></html>`;
+const TZ = "Asia/Manila";
+
+describe("parsePreview", () => {
+  it("prefers og:title, then twitter:title, then <title>", () => {
+    expect(parsePreview(head('<title>T</title><meta name="twitter:title" content="W"><meta property="og:title" content="O">'), TZ).title).toBe("O");
+    expect(parsePreview(head('<title>T</title><meta name="twitter:title" content="W">'), TZ).title).toBe("W");
+    expect(parsePreview(head("<title>T</title>"), TZ).title).toBe("T");
+  });
+
+  it("handles attribute order, quote styles and entities", () => {
+    const html = head("<meta content='Tom &amp; Jerry&#39;s Night' property=og:title>");
+    expect(parsePreview(html, TZ).title).toBe("Tom & Jerry's Night");
+  });
+
+  it("clips note to 280 and title to 120 characters", () => {
+    const r = parsePreview(head(`<meta property="og:title" content="${"a".repeat(500)}"><meta property="og:description" content="${"b".repeat(500)}">`), TZ);
+    expect(r.title).toHaveLength(120);
+    expect(r.note).toHaveLength(280);
+  });
+
+  it("strips tags and ignores scripts, styles and comments", () => {
+    const html = head('<!-- <meta property="og:title" content="Hidden"> --><script>var x = \'<meta property="og:title" content="Evil">\';</script><title><b>Hi</b><script>alert(1)</script> there</title>');
+    expect(parsePreview(html, TZ).title).toBe("Hi there");
+  });
+
+  it("converts JSON-LD Event dates with an offset into the requested timezone", () => {
+    const ld = '{"@context":"https://schema.org","@type":"Event","startDate":"2026-12-05T18:00:00+08:00","endDate":"2026-12-05T20:30:00+08:00","location":{"@type":"Place","name":"Ayala Hub"}}';
+    const r = parsePreview(head(`<script type="application/ld+json">${ld}</script>`), TZ);
+    expect(r.startsAt).toBe("2026-12-05T18:00");
+    expect(r.endsAt).toBe("2026-12-05T20:30");
+    expect(r.location).toBe("Ayala Hub");
+    expect(parsePreview(head(`<script type="application/ld+json">${ld}</script>`), "UTC").startsAt).toBe("2026-12-05T10:00");
+  });
+
+  it("finds an Event inside @graph and arrays", () => {
+    const ld = '{"@graph":[{"@type":"WebSite"},{"@type":["Event"],"startDate":"2026-12-05T18:00:00Z","location":"Online"}]}';
+    const r = parsePreview(head(`<script type="application/ld+json">${ld}</script>`), TZ);
+    expect(r.startsAt).toBe("2026-12-06T02:00");
+    expect(r.location).toBe("Online");
+  });
+
+  it("never guesses a date that has no offset, or only a day", () => {
+    for (const d of ["2026-12-05T18:00:00", "2026-12-05", "next friday"]) {
+      const ld = JSON.stringify({ "@type": "Event", startDate: d });
+      expect(parsePreview(head(`<script type="application/ld+json">${ld}</script>`), TZ).startsAt).toBeUndefined();
+    }
+  });
+
+  it("does not throw on bad JSON-LD, empty input or garbage", () => {
+    expect(parsePreview(head('<script type="application/ld+json">{nope</script>'), TZ)).toEqual({});
+    expect(parsePreview("", TZ)).toEqual({});
+    expect(parsePreview("\u0000\u0001<<<>>>", TZ)).toEqual({});
+  });
+
+  it("removes bidi and zero-width characters", () => {
+    expect(parsePreview(head('<meta property="og:title" content="a\u202Eb\u200Bc">'), TZ).title).toBe("abc");
+  });
+
+  it("only reads the first 512 KB", () => {
+    const html = head("<title>Early</title>" + "x".repeat(600_000) + '<meta property="og:title" content="Late">');
+    expect(parsePreview(html, TZ).title).toBe("Early");
+  });
+});
+
+async function* chunks(...parts: (string | Uint8Array)[]) {
+  for (const p of parts) yield typeof p === "string" ? new TextEncoder().encode(p) : p;
+}
+type Reply = Awaited<ReturnType<FetchDeps["request"]>>;
+const page = (html: string, extra: Partial<Reply> = {}): Reply =>
+  ({ status: 200, contentType: "text/html; charset=utf-8", body: chunks(html), ...extra });
+
+function fakeDeps(table: Record<string, string[]>, replies: Record<string, Reply | (() => Promise<Reply>)>) {
+  const requests: { url: string; address: string }[] = [];
+  const deps: FetchDeps = {
+    resolve: async (host) => table[host] ?? [],
+    request: async ({ url, address }) => {
+      requests.push({ url: url.toString(), address });
+      const r = replies[url.toString()];
+      if (!r) throw new Error("no reply");
+      return typeof r === "function" ? r() : r;
+    },
+  };
+  return { deps, requests };
+}
+
+describe("fetchHtml", () => {
+  afterEach(() => vi.useRealTimers());
+  const PUBLIC = ["93.184.216.34"];
+
+  it("fetches a public page and connects to the address that was checked", async () => {
+    const { deps, requests } = fakeDeps({ "example.com": PUBLIC }, { "https://example.com/e": page("<title>Hi</title>") });
+    const r = await fetchHtml("https://example.com/e", deps);
+    expect(r).toEqual({ ok: true, html: "<title>Hi</title>", finalUrl: "https://example.com/e" });
+    expect(requests).toEqual([{ url: "https://example.com/e", address: "93.184.216.34" }]);
+  });
+
+  it("refuses a host with any blocked address and never sends a request", async () => {
+    const { deps, requests } = fakeDeps({ "evil.test": ["93.184.216.34", "10.0.0.1"] }, {});
+    expect(await fetchHtml("https://evil.test/", deps)).toEqual({ ok: false, reason: "blocked" });
+    expect(requests).toHaveLength(0);
+  });
+
+  it("refuses an IP-literal host, a custom port and non-https without resolving", async () => {
+    const { deps, requests } = fakeDeps({}, {});
+    for (const u of ["https://127.0.0.1/", "https://[::1]/", "https://example.com:8443/", "http://example.com/"]) {
+      expect(await fetchHtml(u, deps)).toEqual({ ok: false, reason: "blocked" });
+    }
+    expect(requests).toHaveLength(0);
+  });
+
+  it("follows a redirect and checks the new host again", async () => {
+    const { deps, requests } = fakeDeps(
+      { "a.test": PUBLIC, "b.test": PUBLIC },
+      { "https://a.test/": { status: 301, location: "https://b.test/x", body: chunks() }, "https://b.test/x": page("ok") },
+    );
+    const r = await fetchHtml("https://a.test/", deps);
+    expect(r).toEqual({ ok: true, html: "ok", finalUrl: "https://b.test/x" });
+    expect(requests.map((q) => q.url)).toEqual(["https://a.test/", "https://b.test/x"]);
+  });
+
+  it("resolves a relative Location against the current URL", async () => {
+    const { deps } = fakeDeps(
+      { "a.test": PUBLIC },
+      { "https://a.test/one": { status: 302, location: "/two", body: chunks() }, "https://a.test/two": page("two") },
+    );
+    expect(await fetchHtml("https://a.test/one", deps)).toMatchObject({ ok: true, finalUrl: "https://a.test/two" });
+  });
+
+  it.each([
+    ["http://b.test/", "http downgrade"],
+    ["https://b.test:8443/", "other port"],
+    ["https://internal.test/", "blocked address"],
+  ])("refuses a redirect to %s (%s)", async (target) => {
+    const { deps } = fakeDeps(
+      { "a.test": PUBLIC, "b.test": PUBLIC, "internal.test": ["169.254.169.254"] },
+      { "https://a.test/": { status: 302, location: target, body: chunks() } },
+    );
+    expect(await fetchHtml("https://a.test/", deps)).toEqual({ ok: false, reason: "blocked" });
+  });
+
+  it("gives up after 3 redirects", async () => {
+    const hop = (n: number): Reply => ({ status: 302, location: `https://a.test/${n}`, body: chunks() });
+    const { deps } = fakeDeps({ "a.test": PUBLIC }, {
+      "https://a.test/": hop(1), "https://a.test/1": hop(2), "https://a.test/2": hop(3), "https://a.test/3": hop(4),
+    });
+    expect(await fetchHtml("https://a.test/", deps)).toEqual({ ok: false, reason: "too_many_redirects" });
+  });
+
+  it("stops reading a body larger than 512 KB", async () => {
+    const big = new Uint8Array(300 * 1024);
+    const { deps } = fakeDeps({ "a.test": PUBLIC }, { "https://a.test/": page("", { body: chunks(big, big) }) });
+    expect(await fetchHtml("https://a.test/", deps)).toEqual({ ok: false, reason: "too_large" });
+  });
+
+  it("refuses non-HTML content", async () => {
+    const { deps } = fakeDeps({ "a.test": PUBLIC }, { "https://a.test/": page("x", { contentType: "image/png" }) });
+    expect(await fetchHtml("https://a.test/", deps)).toEqual({ ok: false, reason: "not_html" });
+  });
+
+  it.each([403, 404, 429, 500])("reports status %i as bad_status", async (status) => {
+    const { deps } = fakeDeps({ "a.test": PUBLIC }, { "https://a.test/": page("x", { status }) });
+    expect(await fetchHtml("https://a.test/", deps)).toEqual({ ok: false, reason: "bad_status" });
+  });
+
+  it("aborts a request that never answers after 5 seconds", async () => {
+    vi.useFakeTimers();
+    const { deps } = fakeDeps({ "a.test": PUBLIC }, { "https://a.test/": () => new Promise<Reply>(() => {}) });
+    const pending = fetchHtml("https://a.test/", deps);
+    await vi.advanceTimersByTimeAsync(5100);
+    expect(await pending).toEqual({ ok: false, reason: "unreachable" });
+  });
+
+  it("aborts a body that stalls after 5 seconds", async () => {
+    vi.useFakeTimers();
+    async function* stall() { yield new TextEncoder().encode("<ti"); await new Promise(() => {}); }
+    const { deps } = fakeDeps({ "a.test": PUBLIC }, { "https://a.test/": page("", { body: stall() }) });
+    const pending = fetchHtml("https://a.test/", deps);
+    await vi.advanceTimersByTimeAsync(5100);
+    expect(await pending).toEqual({ ok: false, reason: "unreachable" });
+  });
+
+  it("treats a DNS failure as unreachable", async () => {
+    const deps: FetchDeps = { resolve: async () => { throw new Error("ENOTFOUND"); }, request: async () => { throw new Error("no"); } };
+    expect(await fetchHtml("https://nope.test/", deps)).toEqual({ ok: false, reason: "unreachable" });
+  });
+});
+
+describe("fetchLinkPreview", () => {
+  const PUBLIC = ["93.184.216.34"];
+  const LD = '<script type="application/ld+json">{"@type":"Event","startDate":"2026-12-05T18:00:00+08:00"}</script>';
+
+  it("rejects an invalid link without fetching", async () => {
+    const { deps, requests } = fakeDeps({}, {});
+    for (const u of ["", "http://a.test/", "https://127.0.0.1/", "not a url"]) {
+      expect(await fetchLinkPreview(u, "Asia/Manila", deps)).toEqual({ ok: false, reason: "invalid_link" });
+    }
+    expect(requests).toHaveLength(0);
+  });
+
+  it("fetches the normalized link (tracking parameters removed)", async () => {
+    const { deps, requests } = fakeDeps({ "lu.ma": PUBLIC }, { "https://lu.ma/e/abc?ref=friend": page("<title>X</title>") });
+    const r = await fetchLinkPreview("https://lu.ma/e/abc?utm_source=fb&ref=friend#top", "Asia/Manila", deps);
+    expect(r).toEqual({ ok: true, preview: { title: "X" } });
+    expect(requests[0].url).toBe("https://lu.ma/e/abc?ref=friend");
+  });
+
+  it("returns title, note and date when the page has them", async () => {
+    const html = `<head><meta property="og:title" content="Paldo Meetup">${LD}</head>`;
+    const { deps } = fakeDeps({ "a.test": PUBLIC }, { "https://a.test/": page(html) });
+    expect(await fetchLinkPreview("https://a.test/", "Asia/Manila", deps)).toEqual({
+      ok: true, preview: { title: "Paldo Meetup", startsAt: "2026-12-05T18:00" },
+    });
+  });
+
+  it("falls back to Asia/Manila for an unknown timezone", async () => {
+    const { deps } = fakeDeps({ "a.test": PUBLIC }, { "https://a.test/": page(`<head>${LD}</head>`) });
+    const r = await fetchLinkPreview("https://a.test/", "Mars/Olympus", deps);
+    expect(r).toEqual({ ok: true, preview: { startsAt: "2026-12-05T18:00" } });
+  });
+
+  it("says unavailable when the page can't be fetched and nothing_found when it has no usable tags", async () => {
+    const blocked = fakeDeps({ "a.test": ["10.0.0.1"] }, {});
+    expect(await fetchLinkPreview("https://a.test/", "Asia/Manila", blocked.deps)).toEqual({ ok: false, reason: "unavailable" });
+    const empty = fakeDeps({ "a.test": PUBLIC }, { "https://a.test/": page("<html><body>Login required</body></html>") });
+    expect(await fetchLinkPreview("https://a.test/", "Asia/Manila", empty.deps)).toEqual({ ok: false, reason: "nothing_found" });
+  });
+});
+
+describe("parsePreview on hostile pages (must stay fast)", () => {
+  // Each input is a worst case for a backtracking regex: many openers, never a closer.
+  const size = 200 * 1024;
+  const cases: [string, string][] = [
+    ["unterminated <meta", "<meta ".repeat(size / 6)],
+    ["unterminated comments", "<!--".repeat(size / 4)],
+    ["unterminated <title>", "<title>".repeat(size / 7)],
+    ["unterminated <style>", "<style>".repeat(size / 7)],
+    ["unterminated <script>", "<script>".repeat(size / 8)],
+    ["unterminated <meta with one > at the very end", "<meta ".repeat(size / 6) + ">"],
+    ["lone angle brackets", "<".repeat(size)],
+    ["unclosed quotes in tags", "<meta content=\"".repeat(size / 15)],
+    ["long whitespace in a tag", "<meta " + " ".repeat(size) + "x"],
+  ];
+  it.each(cases)("%s is handled in well under a second and never throws", (_name, html) => {
+    const started = performance.now();
+    expect(() => parsePreview(html, "Asia/Manila")).not.toThrow();
+    expect(performance.now() - started).toBeLessThan(250);
+  });
+
+  it("handles a full-size 512 KB hostile page too", () => {
+    const started = performance.now();
+    parsePreview("<meta ".repeat(87_000) + ">", "Asia/Manila");
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it("still reads a normal head that follows an unterminated comment-like prefix", () => {
+    expect(parsePreview('<meta property="og:title" content="Ok"><!-- never closed', "Asia/Manila").title).toBe("Ok");
+  });
+});
+
+describe("isBlockedAddress extra ranges", () => {
+  it.each(["64:ff9b:1::1", "::ffff:0:10.0.0.1", "2001:db8::1", "3fff::1", "198.51.100.7", "203.0.113.9", "192.88.99.1"])(
+    "blocks %s", (ip) => expect(isBlockedAddress(ip)).toBe(true),
+  );
+});

@@ -14,6 +14,7 @@ export const RATE_LIMITS = {
   socialLink: { max: 30, windowSeconds: 600 },
   recapPost: { max: 20, windowSeconds: 600 },
   shareEvent: { max: 10, windowSeconds: 3600 },
+  linkPreview: { max: 10, windowSeconds: 600 },
 } as const;
 export type RateLimitName = keyof typeof RATE_LIMITS;
 

@@ -293,3 +293,35 @@ describe("rate limits", () => {
     expect(Object.keys(rateLimits)).not.toContain("ip");
   });
 });
+
+describe("link preview budget", () => {
+  const html = "<title>Meetup</title>";
+  const deps = {
+    resolve: async () => ["93.184.216.34"],
+    request: async () => ({ status: 200, contentType: "text/html", body: (async function* () { yield new TextEncoder().encode(html); })() }),
+  };
+
+  it("allows 10 uses per window, then answers with a friendly message and fetches nothing more", async () => {
+    const { previewLinkForMember } = await import("@/lib/events/preview/member");
+    const m = await fx.user("member");
+    const { max } = RATE_LIMITS.linkPreview;
+    expect(max).toBe(10);
+    for (let i = 0; i < max; i++) {
+      expect(await previewLinkForMember(m.id, "https://a.test/e", "Asia/Manila", deps)).toEqual({ ok: true, preview: { title: "Meetup" } });
+    }
+    const over = await previewLinkForMember(m.id, "https://a.test/e", "Asia/Manila", deps);
+    expect(over).toEqual({ ok: false, message: "You've used link fill a lot. Please wait a few minutes." });
+  });
+
+  it("maps failures to calm messages", async () => {
+    const { previewLinkForMember } = await import("@/lib/events/preview/member");
+    const m = await fx.user("member");
+    expect(await previewLinkForMember(m.id, "http://a.test/", "Asia/Manila", deps)).toEqual({
+      ok: false, message: "That link isn't valid. It should start with https://",
+    });
+    const blocked = { ...deps, resolve: async () => ["10.0.0.1"] };
+    expect(await previewLinkForMember(m.id, "https://a.test/", "Asia/Manila", blocked)).toEqual({
+      ok: false, message: "We couldn't read details from that page. Please fill them in yourself.",
+    });
+  });
+});
