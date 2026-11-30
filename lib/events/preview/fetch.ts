@@ -8,24 +8,32 @@ import { isBlockedAddress } from "./address";
 // each checked again, 5 s overall, 512 KB, HTML only, no cookies.
 
 export const LIMITS = { redirects: 3, timeoutMs: 5000, maxBytes: 512 * 1024 } as const;
+export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const IMAGE_TYPES = /^image\/(jpeg|png|webp)\b/i;
+const HTML_TYPES = /^(text\/html|application\/xhtml\+xml)\b/i;
 const USER_AGENT = "PaldoLinkPreview/1.0";
 
 export type FetchFailure = "blocked" | "unreachable" | "not_html" | "too_large" | "too_many_redirects" | "bad_status";
+export type BytesFailure = Exclude<FetchFailure, "not_html"> | "wrong_type";
+export type ByteRules = { accept: string; types: RegExp; maxBytes: number };
 
 type Reply = { status: number; location?: string; contentType?: string; body: AsyncIterable<Uint8Array> };
 export type FetchDeps = {
   resolve(host: string): Promise<string[]>;
-  request(opts: { url: URL; address: string; signal: AbortSignal }): Promise<Reply>;
+  request(opts: { url: URL; address: string; signal: AbortSignal; accept: string }): Promise<Reply>;
 };
 
 export type FetchResult = { ok: true; html: string; finalUrl: string } | { ok: false; reason: FetchFailure };
+export type BytesResult =
+  | { ok: true; bytes: Uint8Array; contentType: string; finalUrl: string }
+  | { ok: false; reason: BytesFailure };
 
 export const defaultDeps: FetchDeps = {
   async resolve(host) {
     const found = await lookup(host, { all: true });
     return found.map((f) => f.address);
   },
-  request({ url, address, signal }) {
+  request({ url, address, signal, accept }) {
     return new Promise<Reply>((resolve, reject) => {
       const req = httpsRequest(
         {
@@ -36,7 +44,7 @@ export const defaultDeps: FetchDeps = {
           servername: url.hostname,
           agent: false,
           signal,
-          headers: { "user-agent": USER_AGENT, accept: "text/html,application/xhtml+xml", "accept-encoding": "identity" },
+          headers: { "user-agent": USER_AGENT, accept, "accept-encoding": "identity" },
           // Connect to the address we already checked instead of looking the name up again.
           lookup: (_host, options, cb) => {
             const family = isIP(address);
@@ -79,9 +87,8 @@ function until<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-const isHtml = (type: string | undefined) => /^(text\/html|application\/xhtml\+xml)\b/i.test(type ?? "");
-
-export async function fetchHtml(startUrl: string, deps: FetchDeps = defaultDeps): Promise<FetchResult> {
+/** Fetches a public https URL under the rules above and returns the raw bytes. Pages and images share this one path. */
+export async function fetchBytes(startUrl: string, rules: ByteRules, deps: FetchDeps = defaultDeps): Promise<BytesResult> {
   const overall = new AbortController();
   const timer = setTimeout(() => overall.abort(), LIMITS.timeoutMs);
   try {
@@ -116,7 +123,7 @@ export async function fetchHtml(startUrl: string, deps: FetchDeps = defaultDeps)
       try {
         let reply: Reply;
         try {
-          reply = await until(deps.request({ url: current, address: addresses[0], signal: hopAbort.signal }), overall.signal);
+          reply = await until(deps.request({ url: current, address: addresses[0], signal: hopAbort.signal, accept: rules.accept }), overall.signal);
         } catch {
           return { ok: false, reason: "unreachable" };
         }
@@ -131,7 +138,7 @@ export async function fetchHtml(startUrl: string, deps: FetchDeps = defaultDeps)
           continue;
         }
         if (reply.status !== 200) return { ok: false, reason: "bad_status" };
-        if (!isHtml(reply.contentType)) return { ok: false, reason: "not_html" };
+        if (!rules.types.test(reply.contentType ?? "")) return { ok: false, reason: "wrong_type" };
 
         const parts: Uint8Array[] = [];
         let size = 0;
@@ -141,7 +148,7 @@ export async function fetchHtml(startUrl: string, deps: FetchDeps = defaultDeps)
             const next = await until(it.next(), overall.signal);
             if (next.done) break;
             size += next.value.byteLength;
-            if (size > LIMITS.maxBytes) return { ok: false, reason: "too_large" };
+            if (size > rules.maxBytes) return { ok: false, reason: "too_large" };
             parts.push(next.value);
           }
         } catch {
@@ -153,7 +160,7 @@ export async function fetchHtml(startUrl: string, deps: FetchDeps = defaultDeps)
           bytes.set(p, offset);
           offset += p.byteLength;
         }
-        return { ok: true, html: new TextDecoder("utf-8").decode(bytes), finalUrl: current.toString() };
+        return { ok: true, bytes, contentType: reply.contentType ?? "", finalUrl: current.toString() };
       } finally {
         overall.signal.removeEventListener("abort", stop);
         hopAbort.abort();
@@ -163,4 +170,14 @@ export async function fetchHtml(startUrl: string, deps: FetchDeps = defaultDeps)
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function fetchHtml(startUrl: string, deps: FetchDeps = defaultDeps): Promise<FetchResult> {
+  const r = await fetchBytes(
+    startUrl,
+    { accept: "text/html,application/xhtml+xml", types: HTML_TYPES, maxBytes: LIMITS.maxBytes },
+    deps,
+  );
+  if (r.ok) return { ok: true, html: new TextDecoder("utf-8").decode(r.bytes), finalUrl: r.finalUrl };
+  return { ok: false, reason: r.reason === "wrong_type" ? "not_html" : r.reason };
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isBlockedAddress } from "@/lib/events/preview/address";
-import { fetchHtml, type FetchDeps } from "@/lib/events/preview/fetch";
+import { fetchBytes, fetchHtml, IMAGE_MAX_BYTES, IMAGE_TYPES, type FetchDeps } from "@/lib/events/preview/fetch";
 import { fetchLinkPreview } from "@/lib/events/preview";
 import { parsePreview } from "@/lib/events/preview/parse";
 
@@ -280,4 +280,103 @@ describe("isBlockedAddress extra ranges", () => {
   it.each(["64:ff9b:1::1", "::ffff:0:10.0.0.1", "2001:db8::1", "3fff::1", "198.51.100.7", "203.0.113.9", "192.88.99.1"])(
     "blocks %s", (ip) => expect(isBlockedAddress(ip)).toBe(true),
   );
+});
+
+describe("fetchBytes (images)", () => {
+  const PUBLIC = ["93.184.216.34"];
+  const rules = { accept: "image/jpeg,image/png,image/webp", types: IMAGE_TYPES, maxBytes: 1000 };
+  const bytes = (n: number) => new Uint8Array(n).fill(7);
+
+  it("returns the bytes, content type and final URL of an allowed image, and asks for images", async () => {
+    let accept = "";
+    const deps: FetchDeps = {
+      resolve: async () => PUBLIC,
+      request: async (o) => { accept = o.accept; return { status: 200, contentType: "image/jpeg", body: chunks(bytes(400)) }; },
+    };
+    const r = await fetchBytes("https://cdn.test/a.jpg", rules, deps);
+    expect(r).toMatchObject({ ok: true, contentType: "image/jpeg", finalUrl: "https://cdn.test/a.jpg" });
+    expect(r.ok && r.bytes.byteLength).toBe(400);
+    expect(accept).toBe("image/jpeg,image/png,image/webp");
+  });
+
+  it.each(["image/jpeg", "image/png", "image/webp", "IMAGE/PNG; charset=binary"])("accepts %s", async (contentType) => {
+    const { deps } = fakeDeps({ "cdn.test": PUBLIC }, { "https://cdn.test/a": page("", { contentType, body: chunks(bytes(10)) }) });
+    expect((await fetchBytes("https://cdn.test/a", rules, deps)).ok).toBe(true);
+  });
+
+  it.each(["text/html", "image/svg+xml", "image/gif", "image/avif", "application/octet-stream", ""])(
+    "refuses %s as the wrong type", async (contentType) => {
+      const { deps } = fakeDeps({ "cdn.test": PUBLIC }, { "https://cdn.test/a": page("", { contentType, body: chunks(bytes(10)) }) });
+      expect(await fetchBytes("https://cdn.test/a", rules, deps)).toEqual({ ok: false, reason: "wrong_type" });
+    },
+  );
+
+  it("stops at the byte limit it was given", async () => {
+    const { deps } = fakeDeps({ "cdn.test": PUBLIC }, { "https://cdn.test/a": page("", { contentType: "image/png", body: chunks(bytes(600), bytes(600)) }) });
+    expect(await fetchBytes("https://cdn.test/a", rules, deps)).toEqual({ ok: false, reason: "too_large" });
+  });
+
+  it("refuses a redirect to a blocked address before connecting", async () => {
+    const { deps, requests } = fakeDeps(
+      { "cdn.test": PUBLIC, "inside.test": ["169.254.169.254"] },
+      { "https://cdn.test/a": { status: 302, location: "https://inside.test/x.png", body: chunks() } },
+    );
+    expect(await fetchBytes("https://cdn.test/a", rules, deps)).toEqual({ ok: false, reason: "blocked" });
+    expect(requests.map((q) => q.url)).toEqual(["https://cdn.test/a"]);
+  });
+
+  it("allows images up to 5 MB by default for covers", () => {
+    expect(IMAGE_MAX_BYTES).toBe(5 * 1024 * 1024);
+  });
+
+  it("keeps fetchHtml's own failure name for a non-HTML page", async () => {
+    const { deps } = fakeDeps({ "a.test": PUBLIC }, { "https://a.test/": page("x", { contentType: "image/png" }) });
+    expect(await fetchHtml("https://a.test/", deps)).toEqual({ ok: false, reason: "not_html" });
+  });
+});
+
+describe("parsePreview cover image URL", () => {
+  const BASE = "https://events.test/e/42";
+  const img = (html: string, base: string | null = BASE) => parsePreview(head(html), TZ, base ?? undefined).image;
+
+  it("reads og:image, and falls back to og:image:secure_url then twitter:image", () => {
+    expect(img('<meta property="og:image" content="https://cdn.test/a.jpg">')).toBe("https://cdn.test/a.jpg");
+    expect(img('<meta property="og:image" content="http://cdn.test/a.jpg"><meta property="og:image:secure_url" content="https://cdn.test/b.jpg">'))
+      .toBe("https://cdn.test/b.jpg");
+    expect(img('<meta name="twitter:image" content="https://cdn.test/t.png">')).toBe("https://cdn.test/t.png");
+  });
+
+  it("resolves relative and protocol-relative URLs against the page address", () => {
+    expect(img('<meta property="og:image" content="/img/c.png">')).toBe("https://events.test/img/c.png");
+    expect(img('<meta property="og:image" content="c.png">')).toBe("https://events.test/e/c.png");
+    expect(img('<meta property="og:image" content="//cdn.test/p.webp">')).toBe("https://cdn.test/p.webp");
+  });
+
+  it("ignores relative URLs when the page address is unknown", () => {
+    expect(img('<meta property="og:image" content="/img/c.png">', null)).toBeUndefined();
+    expect(img('<meta property="og:image" content="https://cdn.test/a.jpg">', null)).toBe("https://cdn.test/a.jpg");
+  });
+
+  it.each(["http://cdn.test/a.jpg", "data:image/png;base64,AAAA", "javascript:alert(1)", "ftp://cdn.test/a.jpg", "https://user:pw@cdn.test/a.jpg", "", `https://cdn.test/${"a".repeat(2100)}`])(
+    "never offers %s", (value) => {
+      expect(img(`<meta property="og:image" content="${value}">`)).toBeUndefined();
+    },
+  );
+
+  it("uses the Event image in JSON-LD (string, array, or object with url) when the meta tags have none", () => {
+    for (const image of ["https://cdn.test/ld.jpg", ["https://cdn.test/ld.jpg", "https://cdn.test/other.jpg"], { "@type": "ImageObject", url: "https://cdn.test/ld.jpg" }]) {
+      const ld = JSON.stringify({ "@type": "Event", startDate: "2026-12-05T18:00:00+08:00", image });
+      expect(img(`<script type="application/ld+json">${ld}</script>`)).toBe("https://cdn.test/ld.jpg");
+    }
+  });
+
+  it("prefers the meta image over JSON-LD", () => {
+    const ld = JSON.stringify({ "@type": "Event", image: "https://cdn.test/ld.jpg" });
+    expect(img(`<meta property="og:image" content="https://cdn.test/og.jpg"><script type="application/ld+json">${ld}</script>`))
+      .toBe("https://cdn.test/og.jpg");
+  });
+
+  it("does not make an empty result look non-empty", () => {
+    expect(parsePreview(head("<title>x</title>"), TZ, BASE)).toEqual({ title: "x" });
+  });
 });

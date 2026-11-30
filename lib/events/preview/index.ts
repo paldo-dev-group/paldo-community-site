@@ -21,6 +21,6 @@ export async function fetchLinkPreview(
   const page = await fetchHtml(link.url, deps);
   if (!page.ok) return { ok: false, reason: "unavailable" };
 
-  const preview = parsePreview(page.html, isValidTimeZone(timezone) ? timezone : DEFAULT_TIMEZONE);
+  const preview = parsePreview(page.html, isValidTimeZone(timezone) ? timezone : DEFAULT_TIMEZONE, page.finalUrl);
   return Object.keys(preview).length === 0 ? { ok: false, reason: "nothing_found" } : { ok: true, preview };
 }

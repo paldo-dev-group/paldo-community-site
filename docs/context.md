@@ -179,3 +179,10 @@ Verified: lint, typecheck, 169 unit, 98 DB, 15 E2E pass. `pnpm build` not run (d
 - Verified: lint, typecheck, 258 unit, link-budget DB tests (2), E2E: 19 passed in the full run before two older tests were updated for the new first step, then events and link-first specs re-run (7 passed). Not run: `pnpm build`, full DB suite (only the two link tests changed), real Luma/Meetup pages.
 - Deviation: the new E2E spec was written after the UI, not before.
 - Next: owner decides commit/push/PR for Part 1; Part 2 starts with Task 1 to 3 (no DB), then the migration approval gate (Task 4).
+
+## Event covers, Part 2 tasks 1-3 — local branch `feature/event-covers` (stacked on `feature/link-first-share`), NOT committed (2026-11-30)
+- Task 1: `fetchBytes(url, { accept, types, maxBytes })` in `lib/events/preview/fetch.ts` is now the one fetch path; `fetchHtml` wraps it (same behaviour, same failure names). Image rules: JPEG/PNG/WebP, 5 MB (`IMAGE_TYPES`, `IMAGE_MAX_BYTES`). New failure `wrong_type` (bytes only).
+- Task 2: `parsePreview(html, tz, baseUrl?)` also returns `image` (og:image, og:image:secure_url, twitter:image, then JSON-LD Event image): absolute https only, relative resolved against the page address, no credentials, max 2000 chars.
+- Task 3: `lib/media/cover.ts` `processCover(Buffer)` sniffs by bytes, limits pixels, applies orientation, crops to 1200x630 (thumb 480x252), WebP, no metadata, min side 200 px.
+- Verified: lint, typecheck, unit (all pass). No database or storage change yet.
+- **Stopped at the Task 4 gate:** the migration (`events.cover_path`, `cover_thumb_path`, `cover_origin`) and the `event-covers` bucket need the owner's approval; dev project only, staging and production by the owner. Legal pages need a real takedown email before covers go live.

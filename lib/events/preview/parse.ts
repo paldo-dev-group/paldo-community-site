@@ -8,6 +8,7 @@ export type LinkPreview = {
   startsAt?: string; // "YYYY-MM-DDTHH:mm" in the requested timezone
   endsAt?: string;
   location?: string;
+  image?: string; // absolute https address of a cover image; fetched later by the server, never shown directly
 };
 
 const MAX_INPUT = 512 * 1024;
@@ -65,6 +66,27 @@ function findEvent(node: unknown, depth = 0): Record<string, unknown> | undefine
   return findEvent(obj["@graph"], depth + 1);
 }
 
+/** Turns a page's image reference into an absolute https address, or nothing. Relative ones need the page address. */
+function coverUrl(raw: unknown, base?: string): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const value = raw.trim();
+  if (!value || value.length > MAX_IMAGE_URL) return undefined;
+  try {
+    const u = new URL(decodeEntities(value), base);
+    if (u.protocol !== "https:" || u.username || u.password) return undefined;
+    u.hash = "";
+    return u.toString();
+  } catch {
+    return undefined; // not a URL, or a relative one with no page address to resolve it against
+  }
+}
+
+function imageCandidates(image: unknown): unknown[] {
+  if (Array.isArray(image)) return image.slice(0, 5).flatMap(imageCandidates);
+  if (image && typeof image === "object") return [(image as { url?: unknown }).url];
+  return [image];
+}
+
 function locationName(loc: unknown): string | undefined {
   if (typeof loc === "string") return loc;
   if (Array.isArray(loc)) return locationName(loc[0]);
@@ -74,6 +96,7 @@ function locationName(loc: unknown): string | undefined {
   return undefined;
 }
 
+const MAX_IMAGE_URL = 2000;
 const MAX_TAG = 8192; // tags longer than this are skipped, not parsed
 const ASCII_UPPER = /[A-Z]/g;
 
@@ -170,7 +193,7 @@ function scan(html: string): Scan {
 }
 
 /** Reads title, description and event details from the first 512 KB of a page. Never throws. */
-export function parsePreview(html: string, timezone: string): LinkPreview {
+export function parsePreview(html: string, timezone: string, baseUrl?: string): LinkPreview {
   const tz = isValidTimeZone(timezone) ? timezone : DEFAULT_TIMEZONE;
   const preview: LinkPreview = {};
   try {
@@ -180,6 +203,13 @@ export function parsePreview(html: string, timezone: string): LinkPreview {
     const note = tidy(metas["og:description"] ?? metas["twitter:description"] ?? metas.description, MAX.note, true);
     if (title) preview.title = title;
     if (note) preview.note = note;
+    for (const key of ["og:image", "og:image:secure_url", "twitter:image", "twitter:image:src"]) {
+      const image = coverUrl(metas[key], baseUrl);
+      if (image) {
+        preview.image = image;
+        break;
+      }
+    }
 
     for (const block of ld) {
       let data: unknown;
@@ -196,6 +226,15 @@ export function parsePreview(html: string, timezone: string): LinkPreview {
       if (startsAt) preview.startsAt = startsAt;
       if (startsAt && endsAt) preview.endsAt = endsAt;
       if (location) preview.location = location;
+      if (!preview.image) {
+        for (const candidate of imageCandidates(ev.image)) {
+          const image = coverUrl(candidate, baseUrl);
+          if (image) {
+            preview.image = image;
+            break;
+          }
+        }
+      }
       break;
     }
   } catch {
