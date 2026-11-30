@@ -1,12 +1,14 @@
 import { checkRateLimit } from "@/lib/rate-limit";
 import { lockActiveProfile, shareLockKey } from "@/lib/accounts/lock";
 import { and, count, eq, gte, inArray, lte, max, ne, notInArray, or, sql } from "drizzle-orm";
+import { enqueueCleanup, type CleanupTask } from "@/lib/accounts/cleanup";
 import { writeAudit } from "@/lib/audit/log";
 import { hasRole } from "@/lib/auth/roles";
 import type { Profile } from "@/lib/auth/session";
 import { db, type Db } from "@/lib/db/client";
 import { pgErrorCode } from "@/lib/db/errors";
 import { eventRevisions, events } from "@/lib/db/schema";
+import { COVER_BUCKET } from "@/lib/media/cover";
 import type { ParsedEvent } from "@/lib/validation/event";
 import { SIMILAR_TITLE_THRESHOLD, titleSimilarity } from "./duplicates";
 import { buildSlug, newShortId } from "./slug";
@@ -94,12 +96,24 @@ export async function transitionEvent(
   },
 ): Promise<void> {
   assertTransition(event.status, to);
+  // An event that will never be published (withdrawn, rejected, expired) gives up its cover: the columns are
+  // cleared here and the two files are queued for deletion in the same transaction.
+  const dropped: CleanupTask[] = [];
+  let noCover: Partial<typeof events.$inferInsert> = {};
+  if (to === "withdrawn" || to === "rejected" || to === "expired") {
+    const [c] = await tx.select({ p: events.coverPath, t: events.coverThumbPath }).from(events).where(eq(events.id, event.id));
+    if (c?.p && c?.t) {
+      dropped.push({ kind: "storage", bucket: COVER_BUCKET, path: c.p }, { kind: "storage", bucket: COVER_BUCKET, path: c.t });
+      noCover = { coverPath: null, coverThumbPath: null, coverOrigin: null };
+    }
+  }
   const updated = await tx
     .update(events)
-    .set({ ...opts.set, status: to, updatedAt: new Date() })
+    .set({ ...opts.set, ...noCover, status: to, updatedAt: new Date() })
     .where(and(eq(events.id, event.id), eq(events.status, event.status)))
     .returning({ id: events.id });
   if (updated.length === 0) throw new ConflictError();
+  await enqueueCleanup(tx, dropped);
   await writeAudit(tx, {
     actorId: opts.actorId,
     action: opts.action,

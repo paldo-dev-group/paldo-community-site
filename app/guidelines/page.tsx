@@ -27,6 +27,21 @@ export default function GuidelinesPage() {
         </ul>
       </LegalSection>
 
+      <LegalSection id="covers" title="Cover images">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Only upload a cover image you made or have permission to use.</li>
+          <li>
+            When you share a link, we may copy the event page&apos;s cover image so it shows here. It is credited to the
+            organizer&apos;s site with a link back, and it is used only on that event&apos;s page, card and share preview.
+            Please do not reuse it elsewhere.
+          </li>
+          <li>
+            If you made an image and want it taken down, use <strong>Report</strong> on the event or contact us. A
+            moderator will remove it.
+          </li>
+        </ul>
+      </LegalSection>
+
       <LegalSection id="recaps" title="Recaps and photos">
         <ul className="list-disc space-y-1 pl-5">
           <li>Post photos from the event you are writing about.</li>

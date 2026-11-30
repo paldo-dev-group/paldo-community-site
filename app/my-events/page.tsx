@@ -46,6 +46,11 @@ async function MyEvents({ searchParams }: { searchParams: SP }) {
           {sp.duplicate && " It looks similar to an event that's already shared; the moderator will take a look."}
         </p>
       )}
+      {sp.coverFailed && (
+        <p role="status" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
+          Your event was saved, but the cover image couldn&apos;t be. You can add it again by editing the event.
+        </p>
+      )}
       {edited && <p role="status" className="rounded-md border bg-muted p-3 text-sm">{edited}</p>}
 
       {cancelledGoing.length > 0 && (

@@ -30,7 +30,7 @@ test("step 1 asks only for the link; Get details opens the form with what the pa
   // The normal form opens, filled from the page, focus on Title, with the "check them" note.
   await expect(page.getByLabel("Title")).toHaveValue("Example Domain", { timeout: 30_000 });
   await expect(page.getByLabel("Title")).toBeFocused();
-  await expect(page.getByRole("status")).toContainText("Check them before submitting");
+  await expect(page.getByRole("status").filter({ hasText: /./ })).toContainText("Check them before submitting");
   await expect(page.getByLabel("Event link")).toHaveValue("https://example.com/");
 
   // Everything can be edited and added to, then submitted for review.
@@ -64,7 +64,7 @@ test("an invalid or private link stays on step 1 with the link kept; an unreadab
   await expect(page.getByLabel("Title")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByLabel("Title")).toHaveValue("");
   await expect(page.getByLabel("Event link")).toHaveValue("https://this-host-does-not-exist.invalid/");
-  await expect(page.getByRole("status")).toContainText("couldn't read details");
+  await expect(page.getByRole("status").filter({ hasText: /./ })).toContainText("couldn't read details");
 });
 
 test("Enter details myself opens an empty form without fetching, and Start over returns to step 1", async ({ browser }) => {

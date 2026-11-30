@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { CoverField } from "@/components/site/cover-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,13 +27,15 @@ const describe = (id: string, hint: boolean, error: boolean) =>
   [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
 
 export function EventForm({
-  action, initial, submitLabel, showAnnounce = true, extraFields,
+  action, initial, submitLabel, showAnnounce = true, extraFields, cover,
 }: {
   action: (prev: EventFormState, fd: FormData) => Promise<EventFormState>;
   initial: EventFormValues;
   submitLabel: string;
   showAnnounce?: boolean;
   extraFields?: React.ReactNode;
+  /** Show the cover picker. `initialDataUrl` is a cover read from the page; `existingSrc` is the saved one. */
+  cover?: { initialDataUrl?: string; existingSrc?: string };
 }) {
   const [state, formAction, pending] = useActionState<EventFormState, FormData>(action, {});
   const v = state.values ?? initial;
@@ -52,6 +55,8 @@ export function EventForm({
         <Input id="url" name="url" type="url" inputMode="url" defaultValue={v.url} required placeholder="https://"
           aria-invalid={Boolean(err("url"))} aria-describedby={describe("url", true, Boolean(err("url")))} />
       </Field>
+
+      {cover && <CoverField initialDataUrl={cover.initialDataUrl} existingSrc={cover.existingSrc} error={err("cover")} />}
 
       <Field id="title" label="Title" error={err("title")}>
         <Input id="title" name="title" defaultValue={v.title} maxLength={120} required

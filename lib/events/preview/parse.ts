@@ -8,6 +8,7 @@ export type LinkPreview = {
   startsAt?: string; // "YYYY-MM-DDTHH:mm" in the requested timezone
   endsAt?: string;
   location?: string;
+  image?: string; // absolute https address of a cover image; fetched later by the server, never shown directly
 };
 
 const MAX_INPUT = 512 * 1024;
@@ -65,15 +66,70 @@ function findEvent(node: unknown, depth = 0): Record<string, unknown> | undefine
   return findEvent(obj["@graph"], depth + 1);
 }
 
-function locationName(loc: unknown): string | undefined {
-  if (typeof loc === "string") return loc;
-  if (Array.isArray(loc)) return locationName(loc[0]);
-  if (loc && typeof loc === "object" && typeof (loc as { name?: unknown }).name === "string") {
-    return (loc as { name: string }).name;
+/** Turns a page's image reference into an absolute https address, or nothing. Relative ones need the page address. */
+function coverUrl(raw: unknown, base?: string): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const value = raw.trim();
+  if (!value || value.length > MAX_IMAGE_URL) return undefined;
+  try {
+    const u = new URL(decodeEntities(value), base);
+    if (u.protocol !== "https:" || u.username || u.password) return undefined;
+    u.hash = "";
+    return u.toString();
+  } catch {
+    return undefined; // not a URL, or a relative one with no page address to resolve it against
   }
-  return undefined;
 }
 
+function imageCandidates(image: unknown): unknown[] {
+  if (Array.isArray(image)) return image.slice(0, 5).flatMap(imageCandidates);
+  if (image && typeof image === "object") return [(image as { url?: unknown }).url];
+  return [image];
+}
+
+const text = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+
+/** The pieces of a place, in reading order: venue name, then street, locality and region (the country is left out). */
+function placeParts(loc: unknown): string[] {
+  if (typeof loc === "string") return [loc];
+  if (Array.isArray(loc)) return placeParts(loc[0]);
+  if (!loc || typeof loc !== "object") return [];
+  const place = loc as { name?: unknown; address?: unknown };
+  const address = place.address;
+  const addressParts =
+    typeof address === "string"
+      ? [address]
+      : address && typeof address === "object" && !Array.isArray(address)
+        ? [(address as Record<string, unknown>).streetAddress, (address as Record<string, unknown>).addressLocality, (address as Record<string, unknown>).addressRegion].map(text)
+        : [];
+  return [text(place.name), ...addressParts].filter((x): x is string => x !== undefined);
+}
+
+/** "Venue, street, city" kept within `max` characters: the venue always stays, later parts are dropped when they do not fit. */
+function locationText(loc: unknown, max: number): string | undefined {
+  const parts: string[] = [];
+  for (const raw of placeParts(loc)) {
+    const part = tidy(raw, max);
+    if (!part) continue;
+    // An address that already starts with the venue name (or repeats an earlier part) adds nothing.
+    if (parts.some((p) => part.toLowerCase() === p.toLowerCase())) continue;
+    if (parts.length === 1 && part.toLowerCase().startsWith(parts[0].toLowerCase())) {
+      parts[0] = part;
+      continue;
+    }
+    parts.push(part);
+  }
+  if (parts.length === 0) return undefined;
+  let out = parts[0].slice(0, max).trim();
+  for (const part of parts.slice(1)) {
+    const next = `${out}, ${part}`;
+    if (next.length > max) break;
+    out = next;
+  }
+  return out;
+}
+
+const MAX_IMAGE_URL = 2000;
 const MAX_TAG = 8192; // tags longer than this are skipped, not parsed
 const ASCII_UPPER = /[A-Z]/g;
 
@@ -170,7 +226,7 @@ function scan(html: string): Scan {
 }
 
 /** Reads title, description and event details from the first 512 KB of a page. Never throws. */
-export function parsePreview(html: string, timezone: string): LinkPreview {
+export function parsePreview(html: string, timezone: string, baseUrl?: string): LinkPreview {
   const tz = isValidTimeZone(timezone) ? timezone : DEFAULT_TIMEZONE;
   const preview: LinkPreview = {};
   try {
@@ -180,6 +236,13 @@ export function parsePreview(html: string, timezone: string): LinkPreview {
     const note = tidy(metas["og:description"] ?? metas["twitter:description"] ?? metas.description, MAX.note, true);
     if (title) preview.title = title;
     if (note) preview.note = note;
+    for (const key of ["og:image", "og:image:secure_url", "twitter:image", "twitter:image:src"]) {
+      const image = coverUrl(metas[key], baseUrl);
+      if (image) {
+        preview.image = image;
+        break;
+      }
+    }
 
     for (const block of ld) {
       let data: unknown;
@@ -192,10 +255,19 @@ export function parsePreview(html: string, timezone: string): LinkPreview {
       if (!ev) continue;
       const startsAt = localTime(ev.startDate, tz);
       const endsAt = localTime(ev.endDate, tz);
-      const location = tidy(locationName(ev.location), MAX.location);
+      const location = locationText(ev.location, MAX.location);
       if (startsAt) preview.startsAt = startsAt;
       if (startsAt && endsAt) preview.endsAt = endsAt;
       if (location) preview.location = location;
+      if (!preview.image) {
+        for (const candidate of imageCandidates(ev.image)) {
+          const image = coverUrl(candidate, baseUrl);
+          if (image) {
+            preview.image = image;
+            break;
+          }
+        }
+      }
       break;
     }
   } catch {

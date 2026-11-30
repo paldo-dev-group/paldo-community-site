@@ -5,6 +5,8 @@ import { hasRole } from "@/lib/auth/roles";
 import { requireProfile } from "@/lib/auth/session";
 import { eventFormToRaw, type EventFormState } from "@/lib/events/form";
 import { previewLinkForMember, type MemberPreviewResult } from "@/lib/events/preview/member";
+import { applyCoverInput } from "@/lib/events/cover";
+import { readCoverInput } from "@/lib/events/cover-input";
 import { shareEvent } from "@/lib/events/service";
 import { publishEventDirectly } from "@/lib/moderation/service";
 import { parseEventInput } from "@/lib/validation/event";
@@ -21,19 +23,23 @@ export async function shareEventAction(_prev: EventFormState, fd: FormData): Pro
   const raw = eventFormToRaw(fd);
   const parsed = parseEventInput(raw);
   if (!parsed.ok) return { errors: parsed.errors, values: raw };
+  const coverInput = await readCoverInput(fd); // the image is checked and re-encoded here, whatever the browser claims
+  if (!coverInput.ok) return { errors: { cover: [coverInput.message] }, values: raw };
 
   if (hasRole(profile, "moderator") || profile.canPublishDirectly) {
     const r = await publishEventDirectly(profile, parsed.data, {
       announcement: parsed.data.announceRequested ? "announce_now" : "none",
     });
     if (!r.ok) return { message: MESSAGES.forbidden, values: raw };
+    await applyCoverInput(profile, r.eventId, coverInput);
     redirect(`/events/${r.slug}`);
   }
 
   const r = await shareEvent(profile, parsed.data);
   if (!r.ok) return { message: MESSAGES[r.error], values: raw };
   const dup = r.duplicates.length > 0 ? "&duplicate=1" : "";
-  redirect(`/my-events?shared=1${dup}`);
+  const coverNote = (await applyCoverInput(profile, r.eventId, coverInput)) ? "" : "&coverFailed=1";
+  redirect(`/my-events?shared=1${dup}${coverNote}`);
 }
 
 /** Step 1 of sharing: reads the pasted page for details. Fetches only on this explicit request. */
