@@ -43,3 +43,8 @@ export async function processCover(input: Buffer): Promise<CoverResult> {
     return { ok: false, error: "unreadable" };
   }
 }
+
+/** Public address of a stored cover file (`path` is the `cover_path` or `cover_thumb_path` column). */
+export function coverPublicUrl(path: string): string {
+  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${COVER_BUCKET}/${path}`;
+}

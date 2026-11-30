@@ -48,6 +48,8 @@ The app deliberately stores no IP addresses; the platform does this part.
 - [ ] **(you)** Create the production announcement destination (the Paldo Events WhatsApp group) with environment `production`. Never post staging or test messages to it.
 - [ ] **(you)** Approve or edit the community guidelines (plan decision D6), then confirm D8, D9, D12, D13 in plan §17.
 - [ ] **(you)** Legal pages: replace the draft wording, add the real contact email and organizer name, have them approved, then set `LEGAL_IS_DRAFT = false` in `components/site/legal.tsx`.
+- [ ] **(you) Blocker for event covers:** the legal pages need a real takedown contact email before covers go live (copied covers are credited, but a rights holder must be able to reach you). Also approve the new "Cover images" rule in the guidelines.
+- [ ] **(you)** Covers: apply migrations `0007` and `0008` and run `pnpm db:storage` (creates the `event-covers` bucket) on **staging**, then **production**. Then try real Luma and Meetup links on staging and check the cover, the credit line, and moderator removal.
 - [ ] Review who in the group may share events and whether any members should get "publish directly".
 
 ## 4. Backups and recovery

@@ -23,6 +23,7 @@ const OK: Record<string, string> = {
   member_suspended: "Member suspended.",
   member_reinstated: "Member reinstated.",
   cleanup_done: "Cleanup finished.",
+  cover_removed: "Cover image removed. The file is deleted when cleanup next runs.",
 };
 
 const ERR: Record<string, string> = {
@@ -33,6 +34,7 @@ const ERR: Record<string, string> = {
   event_started: "This event (or its new start time) has already started, so it can't be approved.",
   conflict: "This changed after you opened it. Review the latest version, then try again.",
   reason_required: "Please add a short reason (at least 3 characters).",
+  not_editable: "That event's cover can't be changed in its current state.",
   rate_limited: "You're doing that a lot. Please wait a few minutes and try again.",
   cleanup_failed: "Some removals failed again. They stay queued; check the Supabase status and try later.",
   self: "You can't do that to your own account.",

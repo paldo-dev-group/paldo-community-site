@@ -17,7 +17,7 @@ const EMPTY: EventFormValues = {
 
 type Phase =
   | { kind: "start" }
-  | { kind: "form"; initial: EventFormValues; notice?: string; focus: "url" | "title"; run: number };
+  | { kind: "form"; initial: EventFormValues; notice?: string; focus: "url" | "title"; run: number; coverDataUrl?: string };
 
 /**
  * Sharing in two steps. Step 1 asks only for the link; "Get details" reads the page and opens the normal form with
@@ -45,7 +45,10 @@ export function ShareFlow() {
           kind: "form",
           run: Date.now(),
           focus: "title",
-          notice: "Details came from the link. Check them before submitting.",
+          coverDataUrl: result.cover?.dataUrl,
+          notice: result.cover
+            ? "Details and a cover image came from the link. Check them before submitting."
+            : "Details came from the link. Check them before submitting.",
           initial: {
             ...EMPTY, url: link.trim(), title: p.title ?? "", note: p.note ?? "",
             startsAt: p.startsAt ?? "", endsAt: p.endsAt ?? "", location: p.location ?? "",
@@ -71,7 +74,10 @@ export function ShareFlow() {
             Start over
           </Button>
         </div>
-        <EventForm key={phase.run} action={shareEventAction} initial={phase.initial} submitLabel="Submit for review" />
+        <EventForm
+          key={phase.run} action={shareEventAction} initial={phase.initial} submitLabel="Submit for review"
+          cover={{ initialDataUrl: phase.coverDataUrl }}
+        />
       </div>
     );
   }

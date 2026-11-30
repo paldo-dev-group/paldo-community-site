@@ -11,6 +11,8 @@ config({ path: ".env.local" });
 const BUCKETS = [
   { name: "avatars", options: { public: true, fileSizeLimit: 1024 * 1024, allowedMimeTypes: ["image/webp"] } },
   { name: "recaps", options: { public: false, fileSizeLimit: 5 * 1024 * 1024, allowedMimeTypes: ["image/webp"] } },
+  // Event covers are public like avatars; only processed WebP is ever written (lib/media/cover.ts).
+  { name: "event-covers", options: { public: true, fileSizeLimit: 1024 * 1024, allowedMimeTypes: ["image/webp"] } },
 ];
 
 async function main() {

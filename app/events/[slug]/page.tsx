@@ -12,6 +12,8 @@ import { eventUrl } from "@/lib/site";
 import { AttendancePanel } from "./attendance";
 import { RecapSection } from "./recaps";
 import { Notice } from "@/components/site/notice";
+import { EventCover } from "@/components/site/event-cover";
+import { coverView } from "@/lib/events/cover-view";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ [k: string]: string | string[] | undefined }> };
 
@@ -23,7 +25,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: event.title,
     description: formatEventWhen(event.startsAt, event.endsAt, event.timezone),
-    openGraph: { title: event.title, type: "website" },
+    openGraph: {
+      title: event.title,
+      type: "website",
+      ...(coverView(event) ? { images: [{ url: coverView(event)!.large, width: 1200, height: 630, alt: coverView(event)!.alt }] } : {}),
+    },
   };
 }
 
@@ -52,7 +58,7 @@ async function EventDetail({ params, searchParams }: Props) {
       {!event.viewerCanSeeNonPublic && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: serializeJsonLd(eventJsonLd(event, eventUrl(event.slug))) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(eventJsonLd({ ...event, image: coverView(event)?.large }, eventUrl(event.slug))) }}
         />
       )}
       {event.viewerCanSeeNonPublic && (
@@ -64,6 +70,19 @@ async function EventDetail({ params, searchParams }: Props) {
         <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
           This event was cancelled.
         </p>
+      )}
+      {event.coverPath && (
+        <figure className="flex flex-col gap-1">
+          <EventCover event={event} size="large" />
+          {coverView(event)?.credit && (
+            <figcaption className="text-xs text-muted-foreground">
+              Cover image from{" "}
+              <a href={coverView(event)!.credit!.href} target="_blank" rel="noopener noreferrer nofollow" className="underline">
+                {coverView(event)!.credit!.hostname}
+              </a>
+            </figcaption>
+          )}
+        </figure>
       )}
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">

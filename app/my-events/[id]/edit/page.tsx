@@ -7,6 +7,7 @@ import { requireProfile } from "@/lib/auth/session";
 import type { EventFormValues } from "@/lib/events/form";
 import { getOwnEvent } from "@/lib/events/queries";
 import { utcToZonedLocal } from "@/lib/events/time";
+import { coverPublicUrl } from "@/lib/media/cover";
 import { editEventAction } from "./actions";
 
 export const metadata = { title: "Edit event" };
@@ -40,6 +41,8 @@ async function Editor({ params }: Props) {
     showAttribution: e.showAttribution, announceRequested: e.announceRequested,
   };
   const live = e.status === "published";
+  // The owner changes the cover while the event waits for review, or while live if they publish without review.
+  const coverEditable = e.status === "pending_review" || e.status === "changes_requested" || (live && (profile.canPublishDirectly || profile.role !== "member"));
   return (
     <>
       {live && !profile.canPublishDirectly && profile.role === "member" && (
@@ -53,6 +56,7 @@ async function Editor({ params }: Props) {
         initial={initial}
         submitLabel="Save changes"
         showAnnounce={false}
+        cover={coverEditable ? { existingSrc: e.coverPath ? coverPublicUrl(e.coverPath) : undefined } : undefined}
         extraFields={<input type="hidden" name="eventId" value={e.id} />}
       />
     </>

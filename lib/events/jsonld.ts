@@ -9,6 +9,8 @@ type JsonLdEvent = {
   location: string | null;
   note: string | null;
   status: string;
+  /** Public address of the cover, when there is one. */
+  image?: string;
 };
 
 const MODE = {
@@ -39,6 +41,7 @@ export function eventJsonLd(e: JsonLdEvent, pageUrl: string): Record<string, unk
     eventStatus: e.status === "cancelled" ? "https://schema.org/EventCancelled" : "https://schema.org/EventScheduled",
     ...(e.format ? { eventAttendanceMode: MODE[e.format] } : {}),
     ...(location.length ? { location: location.length === 1 ? location[0] : location } : {}),
+    ...(e.image ? { image: [e.image] } : {}),
     ...(e.note ? { description: e.note.slice(0, 500) } : {}),
   };
 }

@@ -50,6 +50,20 @@
       "when": 1795994737391,
       "tag": "0006_brave_scourge",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796027825316,
+      "tag": "0007_lovely_the_executioner",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796027890217,
+      "tag": "0008_funny_karen_page",
+      "breakpoints": true
     }
   ]
 }

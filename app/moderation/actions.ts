@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { markJobPosted, skipJob } from "@/lib/announcements/service";
 import { requireRole } from "@/lib/auth/session";
+import { removeEventCover } from "@/lib/events/cover";
 import {
   approveEvent, approveRevision, cancelEvent, rejectEvent, rejectRevision, requestChanges,
   restoreEvent, unpublishEvent, type AnnouncementDecision, type ModerationResult,
@@ -107,4 +108,16 @@ export async function skipJobAction(fd: FormData) {
   const r = await skipJob(actor, jobId.data, str(fd, "reason") || "skipped by moderator");
   revalidatePath("/moderation/share-queue");
   redirect(`/moderation/share-queue?msg=${r.ok ? "skipped" : `error:${r.error}`}`);
+}
+
+export async function removeCoverAction(fd: FormData) {
+  const actor = await requireRole("moderator");
+  const eventId = id.safeParse(str(fd, "eventId"));
+  if (!eventId.success) redirect("/moderation?msg=error:invalid");
+  const r = await removeEventCover(actor, eventId.data);
+  revalidatePath("/moderation");
+  revalidatePath("/events");
+  revalidatePath("/");
+  revalidatePath("/events/[slug]", "page");
+  redirect(`/moderation?msg=${encodeURIComponent(r.ok ? "cover_removed" : `error:${r.error}`)}`);
 }

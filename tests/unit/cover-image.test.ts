@@ -81,6 +81,16 @@ describe("processCover", () => {
     expect(r.thumb.includes(marker)).toBe(false);
   });
 
+  it("keeps even a very noisy photo under the 1 MB bucket limit", async () => {
+    const w = 1600, h = 900;
+    const raw = Buffer.alloc(w * h * 3);
+    for (let k = 0; k < raw.length; k++) raw[k] = (k * 2654435761) >>> 24; // pseudo-random noise
+    const noisy = await sharp(raw, { raw: { width: w, height: h, channels: 3 } }).png().toBuffer();
+    const r = await processCover(noisy);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.large.length).toBeLessThan(900 * 1024);
+  });
+
   it("uses a public bucket name that is different from recaps and avatars", () => {
     expect(COVER_BUCKET).toBe("event-covers");
   });

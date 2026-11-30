@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildIcs, escapeIcsText, foldLine, icsDate, type IcsEvent } from "@/lib/events/ics";
+import { coverView } from "@/lib/events/cover-view";
 import { eventJsonLd, serializeJsonLd } from "@/lib/events/jsonld";
 
 const base: IcsEvent = {
@@ -96,5 +97,32 @@ describe("JSON-LD", () => {
     const out = serializeJsonLd({ name: "</script><script>alert(1)</script>" });
     expect(out).not.toContain("<");
     expect(JSON.parse(out).name).toBe("</script><script>alert(1)</script>"); // still round-trips
+  });
+});
+
+describe("covers in public output", () => {
+  const OLD = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://proj.supabase.co";
+  const withCover = { title: "React Meetup", url: "https://www.lu.ma/abc", coverPath: "e1/a.webp", coverThumbPath: "e1/a-thumb.webp", coverOrigin: "link" as const };
+
+  it("gives public addresses, alt text and a credit for a cover taken from the page", () => {
+    expect(coverView(withCover)).toEqual({
+      large: "https://proj.supabase.co/storage/v1/object/public/event-covers/e1/a.webp",
+      thumb: "https://proj.supabase.co/storage/v1/object/public/event-covers/e1/a-thumb.webp",
+      alt: "Cover image for React Meetup",
+      credit: { hostname: "lu.ma", href: "https://www.lu.ma/abc" },
+    });
+  });
+
+  it("has no credit for an uploaded cover, and nothing at all without a cover", () => {
+    expect(coverView({ ...withCover, coverOrigin: "upload" })?.credit).toBeNull();
+    expect(coverView({ ...withCover, coverPath: null, coverThumbPath: null, coverOrigin: null })).toBeNull();
+  });
+
+  it("puts the cover in JSON-LD only when there is one", () => {
+    const ev = { slug: "x", title: "T", startsAt: base.startsAt, endsAt: null, format: null, location: null, note: null, status: "published" };
+    expect(eventJsonLd(ev, "u").image).toBeUndefined();
+    expect(eventJsonLd({ ...ev, image: "https://proj.supabase.co/c.webp" }, "u").image).toEqual(["https://proj.supabase.co/c.webp"]);
+    process.env.NEXT_PUBLIC_SUPABASE_URL = OLD;
   });
 });
