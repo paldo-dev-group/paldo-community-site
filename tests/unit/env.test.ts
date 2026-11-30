@@ -37,8 +37,10 @@ describe("productionEnvProblems", () => {
     expect(productionEnvProblems({ ...prod, NEXT_PUBLIC_APP_URL: "not a url" })).toContain("NEXT_PUBLIC_APP_URL is not a valid URL");
   });
 
-  it("a real Vercel production deployment must be APP_ENV=production over https", () => {
-    expect(productionEnvProblems({ ...prod, VERCEL_ENV: "production", APP_ENV: "staging" }).join()).toMatch(/must be "production"/);
+  it("a Vercel production deployment must be APP_ENV=production or staging (the staging project's own production), never development", () => {
+    expect(productionEnvProblems({ ...prod, VERCEL_ENV: "production", APP_ENV: "development" }).join()).toMatch(/production or staging/);
+    expect(productionEnvProblems({ ...prod, VERCEL_ENV: "production", APP_ENV: undefined }).join()).toMatch(/APP_ENV is not set/);
+    expect(productionEnvProblems({ ...prod, VERCEL_ENV: "production", APP_ENV: "staging" })).toEqual([]);
     expect(productionEnvProblems({ ...prod, VERCEL_ENV: "production", NEXT_PUBLIC_APP_URL: "http://events.example.org" }).join()).toMatch(/https/);
     expect(productionEnvProblems({ ...prod, VERCEL_ENV: "preview", APP_ENV: "staging", NEXT_PUBLIC_APP_URL: "http://x.test" })).toEqual([]);
     // a preview deployment must not be configured as production (it would run with production settings)
