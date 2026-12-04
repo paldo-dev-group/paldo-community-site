@@ -105,7 +105,7 @@ async function MyEvents({ searchParams }: { searchParams: SP }) {
             return (
               <li key={e.id}>
                 <article className="flex h-full flex-col overflow-hidden rounded-md border border-foreground/90 bg-background sm:flex-row">
-                  <div className="sm:w-[31%] sm:shrink-0"><EventCover event={e} size="thumb" decorative fill /></div>
+                  <div className="sm:w-[31%] sm:shrink-0"><EventCover event={e} size="thumb" fill /></div>
                   <div className="min-w-0 flex-1 p-3 sm:p-2.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="line-clamp-2 text-xl font-medium text-highlight">
