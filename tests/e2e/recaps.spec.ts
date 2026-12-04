@@ -11,7 +11,8 @@ test("the upload route refuses bad requests", async ({ browser }) => {
   const guestCtx = await browser.newContext();
   const memberCtx = await browser.newContext();
   await signInAs(memberCtx, "member");
-  const origin = "http://localhost:3000";
+  // The site's own address, as the upload route sees it (it compares Origin with NEXT_PUBLIC_APP_URL).
+  const origin = new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").origin;
   const url = "/api/recap-photos";
   const png = { name: "x.png", mimeType: "image/png", buffer: Buffer.from("not really a png") };
   const postId = "00000000-0000-4000-8000-000000000000";
