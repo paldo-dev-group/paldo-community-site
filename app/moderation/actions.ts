@@ -30,13 +30,17 @@ function done(result: ModerationResult, back: string, okMsg: string): never {
 export async function approveAction(fd: FormData) {
   const actor = await requireRole("moderator");
   const eventId = id.safeParse(str(fd, "eventId"));
-  const ann = decision.safeParse(str(fd, "announcement"));
   const version = z.iso.datetime().safeParse(str(fd, "version"));
-  if (!eventId.success || !ann.success || !version.success) redirect("/moderation?msg=error:invalid");
+  if (!eventId.success || !version.success) redirect("/moderation?msg=error:invalid");
+  // Approving always announces; the moderator then posts it to WhatsApp from the dialog that follows.
   const r = await approveEvent(actor, eventId.data, {
-    announcement: ann.data as AnnouncementDecision,
+    announcement: "announce_now",
     expectedUpdatedAt: new Date(version.data),
   });
+  if (r.ok) {
+    revalidatePath("/moderation"); revalidatePath("/moderation/share-queue"); revalidatePath("/events"); revalidatePath("/");
+    redirect(`/moderation?msg=approved&share=${eventId.data}`);
+  }
   done(r, "/moderation", "approved");
 }
 
@@ -95,10 +99,11 @@ export async function cancelEventAction(fd: FormData) {
 export async function markPostedAction(fd: FormData) {
   const actor = await requireRole("moderator");
   const jobId = id.safeParse(str(fd, "jobId"));
-  if (!jobId.success) redirect("/moderation/share-queue?msg=error:invalid");
+  const back = str(fd, "from") === "moderation" ? "/moderation" : "/moderation/share-queue";
+  if (!jobId.success) redirect(`${back}?msg=error:invalid`);
   const r = await markJobPosted(actor, jobId.data);
   revalidatePath("/moderation/share-queue");
-  redirect(`/moderation/share-queue?msg=${r.ok ? "posted" : `error:${r.error}`}`);
+  redirect(`${back}?msg=${r.ok ? "posted" : `error:${r.error}`}`);
 }
 
 export async function skipJobAction(fd: FormData) {

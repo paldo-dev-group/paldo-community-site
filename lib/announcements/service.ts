@@ -114,6 +114,23 @@ export async function listPendingJobs(actor: Profile): Promise<QueueJob[]> {
   return rows.map((r) => ({ ...r, shareUrl: whatsappShareUrl(r.text) }));
 }
 
+/** The pending new-event announcement for one event (shown right after approval). Moderators only. */
+export async function getPendingNewEventJob(actor: Profile, eventId: string): Promise<QueueJob | null> {
+  if (actor.accountStatus !== "active" || !hasRole(actor, "moderator")) return null;
+  const [r] = await db
+    .select({
+      id: announcementJobs.id, type: announcementJobs.type, text: announcementJobs.payloadText,
+      destinationLabel: announcementDestinations.label, eventTitle: events.title,
+      eventStatus: events.status, createdAt: announcementJobs.createdAt,
+    })
+    .from(announcementJobs)
+    .innerJoin(announcementDestinations, eq(announcementJobs.destinationId, announcementDestinations.id))
+    .innerJoin(events, eq(announcementJobs.eventId, events.id))
+    .where(and(eq(announcementJobs.eventId, eventId), eq(announcementJobs.type, "new_event"), eq(announcementJobs.status, "pending")))
+    .limit(1);
+  return r ? { ...r, shareUrl: whatsappShareUrl(r.text) } : null;
+}
+
 export type JobResult = { ok: true } | { ok: false; error: "forbidden" | "not_found" | "not_pending" };
 
 async function resolveJob(

@@ -225,7 +225,7 @@ export async function publishEventDirectly(
   const now = opts.now ?? new Date();
   const decision: AnnouncementDecision = moderator
     ? (opts.announcement ?? "none")
-    : (input.announceRequested ? "announce_now" : "none");
+    : "announce_now";
 
   return db.transaction(async (tx) => {
     const created = await insertEvent(tx, actor, input, "published", now);

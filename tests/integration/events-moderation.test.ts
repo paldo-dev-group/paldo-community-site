@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { markJobPosted, skipJob } from "@/lib/announcements/service";
+import { getPendingNewEventJob, markJobPosted, skipJob } from "@/lib/announcements/service";
 import { db } from "@/lib/db/client";
 import { auditLogs, eventRevisions, events } from "@/lib/db/schema";
 import { editEvent, expirePendingEvents, LIMITS, shareEvent, withdrawEvent } from "@/lib/events/service";
@@ -96,6 +96,21 @@ describe("approval and announcement jobs", () => {
     expect(jobs[0].payloadText).toContain(`/events/${e.slug}`);
   });
 
+  it("lets a moderator find the pending announcement for an approved event, with a WhatsApp link", async () => {
+    const id = await share();
+    await approveTest(mod, id, { announcement: "announce_now" });
+    const e = await statusOf(id);
+    const job = await getPendingNewEventJob(mod, id);
+    expect(job).not.toBeNull();
+    expect(job!.type).toBe("new_event");
+    expect(job!.shareUrl).toMatch(/^https:\/\/wa\.me\/\?text=/);
+    expect(decodeURIComponent(job!.shareUrl)).toContain(`/events/${e.slug}`);
+    // Members cannot see it, and once marked posted it is no longer pending.
+    expect(await getPendingNewEventJob(member, id)).toBeNull();
+    expect((await markJobPosted(mod, job!.id)).ok).toBe(true);
+    expect(await getPendingNewEventJob(mod, id)).toBeNull();
+  });
+
   it("creates no job for 'none' or 'digest'", async () => {
     for (const decision of ["none", "digest"] as const) {
       const id = await share();
@@ -184,8 +199,9 @@ describe("permissions", () => {
     const t = await publishEventDirectly(trusted, fx.event({ announceRequested: true }));
     expect(t.ok && t.jobsCreated).toBe(1); // lands in the share queue; a moderator still posts or skips
     if (t.ok) fx.track(t.eventId);
+    // Members no longer opt out of announcements: a trusted publisher's event is always announced.
     const quiet = await publishEventDirectly(trusted, fx.event({ announceRequested: false }));
-    expect(quiet.ok && quiet.jobsCreated).toBe(0);
+    expect(quiet.ok && quiet.jobsCreated).toBe(1);
     if (quiet.ok) fx.track(quiet.eventId);
   });
 

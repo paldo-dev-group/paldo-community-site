@@ -55,7 +55,6 @@ async function Editor({ params }: Props) {
         action={editEventAction}
         initial={initial}
         submitLabel="Save changes"
-        showAnnounce={false}
         cover={coverEditable ? { existingSrc: e.coverPath ? coverPublicUrl(e.coverPath) : undefined } : undefined}
         extraFields={<input type="hidden" name="eventId" value={e.id} />}
       />

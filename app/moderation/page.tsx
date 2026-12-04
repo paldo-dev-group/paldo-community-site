@@ -7,6 +7,7 @@ import { Notice } from "@/components/site/notice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { getPendingNewEventJob } from "@/lib/announcements/service";
 import { requireRole } from "@/lib/auth/session";
 import { FORMAT_LABEL, STATUS_LABEL, formatEventWhen, hostnameOf } from "@/lib/events/present";
 import {
@@ -16,6 +17,7 @@ import {
   approveAction, approveRevisionAction, removeCoverAction, cancelEventAction, rejectAction, rejectRevisionAction,
   requestChangesAction, restoreAction, unpublishAction,
 } from "./actions";
+import { ShareDialog } from "./share-dialog";
 
 export const metadata = { title: "Review queue" };
 
@@ -55,16 +57,19 @@ function AnnouncementSelect({ id = "announcement" }: { id?: string }) {
 
 async function Queue({ searchParams }: { searchParams: SP }) {
   await connection();
-  await requireRole("moderator");
+  const actor = await requireRole("moderator");
   const sp = await searchParams;
   const [pending, revisions, manageable] = await Promise.all([
     listPendingReview(), listPendingRevisions(), listManageableEvents(),
   ]);
   const msg = typeof sp.msg === "string" ? sp.msg : undefined;
+  const shareId = typeof sp.share === "string" && /^[0-9a-f-]{36}$/i.test(sp.share) ? sp.share : null;
+  const shareJob = shareId ? await getPendingNewEventJob(actor, shareId) : null;
 
   return (
     <>
       <Notice msg={msg} />
+      {shareJob && <ShareDialog job={shareJob} />}
 
       <section aria-labelledby="new" className="flex flex-col gap-3">
         <h2 id="new" className="text-lg font-semibold">New events ({pending.length})</h2>
@@ -86,7 +91,7 @@ async function Queue({ searchParams }: { searchParams: SP }) {
             </div>
             <p className="mt-1 text-sm text-muted-foreground">{formatEventWhen(e.startsAt, e.endsAt, e.timezone)}</p>
             <p className="text-sm text-muted-foreground">
-              Shared by {e.sharer}{e.announceRequested ? " · asked for an announcement" : ""}
+              Shared by {e.sharer}
             </p>
             <p className="mt-2 text-sm">
               <a href={e.url} target="_blank" rel="noopener noreferrer nofollow" className="underline">
@@ -98,7 +103,6 @@ async function Queue({ searchParams }: { searchParams: SP }) {
             <form className="mt-3 flex flex-wrap items-center gap-2">
               <input type="hidden" name="eventId" value={e.id} />
               <input type="hidden" name="version" value={e.updatedAt.toISOString()} />
-              <AnnouncementSelect id={`ann-${e.id}`} />
               <Button type="submit" formAction={approveAction} size="sm">Approve</Button>
               <label htmlFor={`reason-${e.id}`} className="sr-only">Reason</label>
               <Input id={`reason-${e.id}`} name="reason" placeholder="Reason (needed to reject or ask for changes)" className="min-w-48 flex-1" />
