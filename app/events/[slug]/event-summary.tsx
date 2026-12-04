@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CalendarDays, MapPin } from "lucide-react";
 import { EventCover } from "@/components/site/event-cover";
 import { Badge } from "@/components/ui/badge";
@@ -47,7 +48,10 @@ export function EventSummary({ event, viewer, headingLevel }: { event: EventPage
         )}
         <Heading className={`text-2xl font-semibold text-highlight md:text-3xl ${cancelled ? "line-through" : ""}`}>{event.title}</Heading>
         {event.sharedBy && (
-          <p className="text-sm text-muted-foreground"><em>Shared by</em> <span className="text-foreground">{event.sharedBy.displayName}</span></p>
+          <p className="text-sm text-muted-foreground"><em>Shared by</em> {viewer
+            // Only members get the profile link: usernames stay out of what guests can read.
+            ? <Link href={`/members/${event.sharedBy.username}`} className="text-foreground underline-offset-2 hover:underline">{event.sharedBy.displayName}</Link>
+            : <span className="text-foreground">{event.sharedBy.displayName}</span>}</p>
         )}
       </header>
 

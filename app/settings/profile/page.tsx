@@ -19,8 +19,8 @@ type SP = Promise<{ [k: string]: string | string[] | undefined }>;
 
 export default function ProfileSettingsPage({ searchParams }: { searchParams: SP }) {
   return (
-    <main className="mx-auto w-full max-w-3xl flex flex-col gap-8">
-      <h1 className="text-2xl font-bold tracking-tight">Edit profile</h1>
+    <main className="mx-auto w-full max-w-3xl flex flex-col gap-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Edit profile</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <Settings searchParams={searchParams} />
       </Suspense>
@@ -43,8 +43,8 @@ async function Settings({ searchParams }: { searchParams: SP }) {
         <Link href="/settings/account" className="underline">Account and deletion</Link>
       </p>
 
-      <section aria-labelledby="photo" className="flex flex-col gap-3">
-        <h2 id="photo" className="text-lg font-semibold">Profile photo</h2>
+      <section aria-labelledby="photo" className="flex flex-col gap-3 rounded-lg border border-soft/25 bg-card p-5">
+        <h2 id="photo" className="text-lg font-semibold text-soft">Profile photo</h2>
         <div className="flex items-center gap-4">
           <Avatar person={profile} size={96} large />
           <form action={uploadAvatarAction} className="flex flex-col gap-2">
@@ -59,16 +59,16 @@ async function Settings({ searchParams }: { searchParams: SP }) {
         )}
       </section>
 
-      <section aria-labelledby="details" className="flex flex-col gap-3">
-        <h2 id="details" className="text-lg font-semibold">About you</h2>
+      <section aria-labelledby="details" className="flex flex-col gap-3 rounded-lg border border-soft/25 bg-card p-5">
+        <h2 id="details" className="text-lg font-semibold text-soft">About you</h2>
         <ProfileForm initial={{
           displayName: profile.displayName, headline: profile.headline ?? "", bio: profile.bio ?? "", location: profile.location ?? "",
           skills: profile.skills.join(", "), openTo: profile.openTo, visibility: profile.visibility,
         }} />
       </section>
 
-      <section aria-labelledby="links" className="flex flex-col gap-3">
-        <h2 id="links" className="text-lg font-semibold">Links ({links.length}/{MAX_SOCIAL_LINKS})</h2>
+      <section aria-labelledby="links" className="flex flex-col gap-3 rounded-lg border border-soft/25 bg-card p-5">
+        <h2 id="links" className="text-lg font-semibold text-soft">Links ({links.length}/{MAX_SOCIAL_LINKS})</h2>
         {links.length > 0 && (
           <ul className="flex flex-col gap-2">
             {links.map((l, i) => (
