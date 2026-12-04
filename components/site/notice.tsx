@@ -1,5 +1,6 @@
 const OK: Record<string, string> = {
   approved: "Event approved and published.",
+  approved_no_announcement: "Event approved and published, but no WhatsApp group is set up for this environment, so no announcement was created.",
   changes_requested: "Changes requested. The sharer can edit and resubmit.",
   rejected: "Event rejected.",
   revision_approved: "Change approved and applied.",

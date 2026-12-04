@@ -19,12 +19,13 @@ test("step 1 asks only for the link; Get details opens the form with what the pa
   const { page, me } = await openShare(browser);
 
   // Only the link and the two choices are visible at first.
-  await expect(page.getByLabel("Event link")).toBeVisible();
-  await expect(page.getByLabel("Title")).toHaveCount(0);
+  await expect(page.getByLabel("Link to fill from")).toBeVisible();
+  await expect(page.getByLabel("Title")).toBeHidden();
   await expect(page.getByRole("button", { name: "Get details" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Enter details myself" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use link" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Use event info" })).toBeVisible();
 
-  await page.getByLabel("Event link").fill("https://example.com/");
+  await page.getByLabel("Link to fill from").fill("https://example.com/");
   await page.getByRole("button", { name: "Get details" }).click();
 
   // The normal form opens, filled from the page, focus on Title, with the "check them" note.
@@ -46,18 +47,18 @@ test("step 1 asks only for the link; Get details opens the form with what the pa
 
 test("an invalid or private link stays on step 1 with the link kept; an unreadable page opens the form with the link kept", async ({ browser }) => {
   const { page } = await openShare(browser);
-  const link = page.getByLabel("Event link");
+  const link = page.getByLabel("Link to fill from");
 
   await link.fill("http://example.com/");
   await page.getByRole("button", { name: "Get details" }).click();
   await expect(page.locator("#link-error")).toContainText("isn't valid", { timeout: 30_000 });
   await expect(link).toHaveValue("http://example.com/");
-  await expect(page.getByLabel("Title")).toHaveCount(0);
+  await expect(page.getByLabel("Title")).toBeHidden();
 
   await link.fill("https://127.0.0.1/");
   await page.getByRole("button", { name: "Get details" }).click();
   await expect(page.locator("#link-error")).toContainText("isn't valid", { timeout: 30_000 });
-  await expect(page.getByLabel("Title")).toHaveCount(0);
+  await expect(page.getByLabel("Title")).toBeHidden();
 
   await link.fill("https://this-host-does-not-exist.invalid/");
   await page.getByRole("button", { name: "Get details" }).click();
@@ -67,16 +68,16 @@ test("an invalid or private link stays on step 1 with the link kept; an unreadab
   await expect(page.getByRole("status").filter({ hasText: /./ })).toContainText("couldn't read details");
 });
 
-test("Enter details myself opens an empty form without fetching, and Start over returns to step 1", async ({ browser }) => {
+test("Use event info opens an empty form without fetching, and Use link returns to the link step", async ({ browser }) => {
   const { page } = await openShare(browser);
-  await page.getByRole("button", { name: "Enter details myself" }).click();
+  await page.getByRole("button", { name: "Use event info" }).click();
   await expect(page.getByLabel("Title")).toHaveValue("");
   await expect(page.getByLabel("Event link")).toHaveValue("");
   await expect(page.getByLabel("Event link")).toBeFocused();
 
-  await page.getByRole("button", { name: "Start over" }).click();
+  await page.getByRole("button", { name: "Use link" }).click();
   await expect(page.getByRole("button", { name: "Get details" })).toBeVisible();
-  await expect(page.getByLabel("Title")).toHaveCount(0);
+  await expect(page.getByLabel("Title")).toBeHidden();
 });
 
 test("the edit page for a published event has no Get details step", async ({ browser }) => {

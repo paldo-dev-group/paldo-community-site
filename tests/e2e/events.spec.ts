@@ -39,7 +39,7 @@ test("share -> review -> publish -> share queue", async ({ browser }) => {
 
   // Member shares an event
   await member.goto("/share");
-  await member.getByRole("button", { name: "Enter details myself" }).click(); // manual path: no fetching in this test
+  await member.getByRole("button", { name: "Use event info" }).click(); // manual path: no fetching in this test
   await member.getByLabel("Event link").fill("https://example.com/e2e-" + Date.now());
   await member.getByLabel("Title").fill(title);
   await member.getByLabel("Starts").fill(futureLocal(10));
@@ -98,7 +98,7 @@ test("request changes -> member edits -> resubmitted", async ({ browser }) => {
   const t2 = title + " B";
 
   await m.goto("/share");
-  await m.getByRole("button", { name: "Enter details myself" }).click();
+  await m.getByRole("button", { name: "Use event info" }).click();
   await m.getByLabel("Event link").fill("https://example.com/e2e-b-" + Date.now());
   await m.getByLabel("Title").fill(t2);
   await m.getByLabel("Starts").fill(futureLocal(12));

@@ -14,7 +14,7 @@ async function manualForm(browser: import("@playwright/test").Browser) {
   const page = await ctx.newPage();
   await page.goto("/share");
   await expect(page.getByRole("heading", { level: 1, name: "Share an event" })).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("button", { name: "Enter details myself" }).click();
+  await page.getByRole("button", { name: "Use event info" }).click();
   await expect(page.getByLabel("Title")).toBeVisible();
   return { page, me };
 }

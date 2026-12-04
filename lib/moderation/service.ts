@@ -210,8 +210,8 @@ export type PublishDirectResult =
 
 /**
  * Moderators/admins, and members with the publish flag, skip review.
- * Flagged members cannot choose the announcement: if they asked for one, the job lands in
- * the share queue where a moderator still decides whether to post or skip it.
+ * Flagged members cannot choose the announcement: approval-style announcing is always on, so the job
+ * lands in the share queue where a moderator still decides whether to post or skip it.
  */
 export async function publishEventDirectly(
   actor: Profile,

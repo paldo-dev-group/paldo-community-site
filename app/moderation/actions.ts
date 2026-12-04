@@ -39,6 +39,8 @@ export async function approveAction(fd: FormData) {
   });
   if (r.ok) {
     revalidatePath("/moderation"); revalidatePath("/moderation/share-queue"); revalidatePath("/events"); revalidatePath("/");
+    // Nothing to show in the dialog when no destination is configured: say so instead of silently skipping it.
+    if (r.jobsCreated === 0) redirect("/moderation?msg=approved_no_announcement");
     redirect(`/moderation?msg=approved&share=${eventId.data}`);
   }
   done(r, "/moderation", "approved");

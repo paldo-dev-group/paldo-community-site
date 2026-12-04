@@ -1,10 +1,11 @@
-import { Ban, Search, SquareCheck, SquareX, Trash2, Undo2 } from "lucide-react";
+import { Ban, SquareCheck, SquareX, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { ActionDialog } from "@/components/site/action-dialog";
 import { EmptyState } from "@/components/site/event-card";
 import { EventCover } from "@/components/site/event-cover";
+import { ListControls } from "@/components/site/list-controls";
 import { Notice } from "@/components/site/notice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -57,33 +58,9 @@ async function readParams(searchParams: SP) {
   return { sp, view, q };
 }
 
-const pill = "inline-flex h-8 items-center rounded-[10px] px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-
 async function Controls({ searchParams }: { searchParams: SP }) {
   const { view, q } = await readParams(searchParams);
-  return (
-    <div className="flex flex-1 flex-col gap-3 md:flex-row md:items-center md:justify-between">
-      <nav aria-label="Queue" className="flex items-center gap-2">
-        {VIEWS.map(([key, label]) => (
-          <Link key={key} href={`/moderation?view=${key}`} aria-current={view === key ? "page" : undefined}
-            className={`${pill} ${view === key ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
-            {label}
-          </Link>
-        ))}
-      </nav>
-      <form method="get" role="search">
-        <input type="hidden" name="view" value={view} />
-        <div className="flex h-10 w-full items-center rounded-[6px] bg-[#f8fafc] text-[#101225] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring sm:w-[310px]">
-          <label htmlFor="q" className="sr-only">Search events</label>
-          <input id="q" name="q" type="search" defaultValue={q} placeholder="Search.."
-            className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-[#5b5f73]" />
-          <button type="submit" aria-label="Search" className="flex h-full items-center px-3 focus-visible:outline-2 focus-visible:outline-ring">
-            <Search aria-hidden="true" className="size-5" />
-          </button>
-        </div>
-      </form>
-    </div>
-  );
+  return <ListControls basePath="/moderation" views={VIEWS} view={view} q={q} navLabel="Queue" searchLabel="Search events" />;
 }
 
 const select = "h-10 rounded-lg border bg-background px-2 text-sm";
