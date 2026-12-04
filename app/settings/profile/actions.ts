@@ -25,6 +25,7 @@ export async function saveProfileAction(_prev: ProfileFormState, fd: FormData): 
   const parsed = parseProfileEdit({
     displayName: fd.get("displayName"), headline: fd.get("headline"), bio: fd.get("bio"), location: fd.get("location"),
     skills: fd.get("skills"), openTo: fd.getAll("openTo"), visibility: fd.get("visibility"),
+    profession: fd.get("profession"), listedInDirectory: fd.get("listedInDirectory"),
   });
   if (!parsed.ok) return { errors: parsed.errors };
   const r = await updateProfileDetails(profile, parsed.data);

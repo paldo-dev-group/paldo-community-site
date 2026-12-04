@@ -19,6 +19,8 @@ import {
 
 export const roleEnum = pgEnum("role", ["member", "moderator", "admin"]);
 export const visibilityEnum = pgEnum("visibility", ["members", "public"]);
+/** The member's role for the Paldo Gang directory (not the permission role). Keep in sync with PROFESSION_OPTIONS. */
+export const professionEnum = pgEnum("profession", ["developer", "designer", "data_engineer", "cybersecurity", "devops", "cloud_engineer", "other"]);
 export const accountStatusEnum = pgEnum("account_status", [
   "active",
   "suspended",
@@ -103,6 +105,8 @@ export const profiles = pgTable(
     avatarPath: text("avatar_path"),
     oauthAvatarUrl: text("oauth_avatar_url"),
     visibility: visibilityEnum("visibility").notNull().default("members"),
+    profession: professionEnum("profession"),
+    listedInDirectory: boolean("listed_in_directory").notNull().default(true),
     role: roleEnum("role").notNull().default("member"),
     canPublishDirectly: boolean("can_publish_directly").notNull().default(false),
     accountStatus: accountStatusEnum("account_status")

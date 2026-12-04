@@ -8,10 +8,11 @@ function initials(name: string): string {
 }
 
 /** Decorative by default (the name is always next to it). Falls back to initials. */
-export function Avatar({ person, size = 40, large = false, square = false }: { person: Person; size?: number; large?: boolean; square?: boolean }) {
+/** `fluid` fills its container (the container sets the size), for responsive cards. */
+export function Avatar({ person, size = 40, large = false, square = false, fluid = false }: { person: Person; size?: number; large?: boolean; square?: boolean; fluid?: boolean }) {
   const shape = square ? "rounded-[10px]" : "rounded-full";
   const src = avatarSrc(person, large ? "large" : "small");
-  const style = { width: size, height: size };
+  const style = fluid ? { width: "100%", height: "100%" } : { width: size, height: size };
   if (!src) {
     return (
       <span aria-hidden="true" style={style} className={`inline-flex shrink-0 items-center justify-center ${shape} bg-muted ${square ? "text-4xl" : "text-xs"} font-semibold text-muted-foreground`}>

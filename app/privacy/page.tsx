@@ -57,6 +57,11 @@ export default function PrivacyPage() {
           <li>
             Profiles are visible to signed-in members only, unless you choose to make yours public in your settings.
           </li>
+          <li>
+            The <strong>Paldo Gang</strong> member directory shows your name, photo, role (or headline) and which sites you
+            link to, and can be searched by name, username, headline and skills. Signed-in members see everyone listed; guests
+            only see members whose profile is public. You can hide yourself from it in your settings.
+          </li>
           <li>Moderators and the organizers can see everything needed to run the site.</li>
         </ul>
       </LegalSection>

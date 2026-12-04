@@ -5,12 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { OPEN_TO_LABEL, OPEN_TO_OPTIONS } from "@/lib/validation/profile";
+import { OPEN_TO_LABEL, OPEN_TO_OPTIONS, PROFESSION_LABEL, PROFESSION_OPTIONS } from "@/lib/validation/profile";
 import { addLinkAction, saveProfileAction, type ProfileFormState } from "./actions";
 
 type Initial = {
   displayName: string; headline: string; bio: string; location: string; skills: string;
-  openTo: string[]; visibility: "members" | "public";
+  openTo: string[]; visibility: "members" | "public"; profession: string; listedInDirectory: boolean;
 };
 
 function Field({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: React.ReactNode }) {
@@ -54,6 +54,14 @@ export function ProfileForm({ initial }: { initial: Initial }) {
           aria-invalid={Boolean(e("skills"))} aria-describedby={desc("skills", true, Boolean(e("skills")))} />
       </Field>
 
+      <Field id="profession" label="Role" hint="Shown on your card in the Paldo Gang directory, where members can filter by it.">
+        <select id="profession" name="profession" defaultValue={initial.profession} aria-describedby="profession-hint"
+          className="h-10 rounded-lg border bg-background px-2 text-sm">
+          <option value="">Not set</option>
+          {PROFESSION_OPTIONS.map((o) => <option key={o} value={o}>{PROFESSION_LABEL[o]}</option>)}
+        </select>
+      </Field>
+
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium">Open to</legend>
         {OPEN_TO_OPTIONS.map((o) => (
@@ -75,6 +83,16 @@ export function ProfileForm({ initial }: { initial: Initial }) {
           <span>Anyone on the internet, including search engines</span>
         </label>
       </fieldset>
+
+      <div className="flex flex-col gap-1">
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" name="listedInDirectory" defaultChecked={initial.listedInDirectory} className="mt-1" aria-describedby="listed-hint" />
+          <span>Show me in the Paldo Gang directory</span>
+        </label>
+        <p id="listed-hint" className="ml-6 text-sm text-muted-foreground">
+          Signed-in members see everyone who is listed. Guests only see you there if your profile is public.
+        </p>
+      </div>
 
       <Button type="submit" disabled={pending} className="self-start">{pending ? "Saving…" : "Save profile"}</Button>
     </form>

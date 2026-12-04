@@ -18,6 +18,7 @@ export function SiteHeader() {
         </Link>
         <nav aria-label="Main" className="flex flex-1 items-center sm:ml-2">
           <Link href="/events" className={link}>Events</Link>
+          <Link href="/members" className={link}>Paldo Gang</Link>
         </nav>
         <Suspense fallback={null}>
           <AuthNav />

@@ -11,7 +11,7 @@ import {
 } from "@/lib/profiles/queries";
 import { PLATFORM_LABEL, SOCIAL_LINK_REL } from "@/lib/profiles/social";
 import { listMemberRecaps } from "@/lib/recaps/queries";
-import { OPEN_TO_LABEL } from "@/lib/validation/profile";
+import { OPEN_TO_LABEL, PROFESSION_LABEL } from "@/lib/validation/profile";
 
 /** Shows where a link really goes, so a friendly label can't hide the destination. */
 function linkTarget(url: string): string {
@@ -68,6 +68,7 @@ export async function MemberProfile({ username: raw, headingLevel }: { username:
       <header className="flex flex-col items-center gap-2 text-center">
         <Avatar person={profile} size={200} large square />
         <H className="mt-2 text-2xl font-semibold text-highlight">{profile.displayName}</H>
+        {profile.profession && <p className="text-soft italic">{PROFESSION_LABEL[profile.profession]}</p>}
         {profile.headline && <p>{profile.headline}</p>}
         <p className="text-sm text-muted-foreground">@{profile.username}{profile.location ? ` · ${profile.location}` : ""}</p>
         <ul aria-label="Activity" className="mt-2 flex gap-10">
