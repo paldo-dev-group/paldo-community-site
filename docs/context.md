@@ -218,3 +218,8 @@ Verified: lint, typecheck, 169 unit, 98 DB, 15 E2E pass. `pnpm build` not run (d
 - The 120-character limit was kept on purpose: it is also a database check (`events_location_len`), so raising it to 200 would need a migration (remote DB change, needs approval).
 - Only pages that publish structured event data are covered; Facebook and JavaScript-only pages give nothing. Not tried on real Luma/Meetup pages.
 - Verified: lint, typecheck, unit tests pass.
+
+## Recap photo e2e failures explained (2026-12-05) — branch `fix/recap-test-origin`
+- `recaps.spec.ts:36` and `:64` were never an app bug. Running Playwright on port 3100 (port 3000 is taken locally) while `NEXT_PUBLIC_APP_URL` said `http://localhost:3000` made the upload route's same-origin check refuse every upload ("You can't add to this post."). `recaps.spec.ts:10` hard-coded the 3000 origin, which hid the mismatch.
+- Fix: that test now reads the origin from `NEXT_PUBLIC_APP_URL`; the local, git-excluded `.superpowers/pw-3100.config.ts` sets the address to port 3100. Full e2e: 50/50.
+- Deploy check: each Vercel project's `NEXT_PUBLIC_APP_URL` must exactly match that site's address, or members can't add recap photos there.
