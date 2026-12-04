@@ -56,7 +56,8 @@ test("share -> review -> publish -> share queue", async ({ browser }) => {
   await mod.goto("/moderation");
   const card = mod.locator("article", { hasText: title });
   await expect(card).toBeVisible();
-  await card.getByRole("button", { name: "Approve" }).click();
+  await card.getByRole("button", { name: "Approve event" }).click();
+  await mod.getByRole("dialog", { name: "Approve and share" }).getByRole("button", { name: "Approve and share" }).click();
   await expect(mod.getByText("Event approved and published.")).toBeVisible();
 
   // Public now, and the detail page shows the timezone
@@ -64,7 +65,8 @@ test("share -> review -> publish -> share queue", async ({ browser }) => {
   await expect(guest.getByRole("link", { name: new RegExp(title) })).toBeVisible();
   await guest.getByRole("link", { name: new RegExp(title) }).click();
   await expect(guest).toHaveURL(/\/events\/[^/?]+$/);
-  await expect(guest.getByRole("heading", { name: title })).toBeVisible();
+  // A card click opens the details drawer over the list (soft navigation).
+  await expect(guest.getByRole("dialog").getByRole("heading", { name: title })).toBeVisible();
   await expect(guest.getByText("Asia/Manila").first()).toBeVisible();
 
   // Outbound link redirects and does not 500
@@ -105,8 +107,10 @@ test("request changes -> member edits -> resubmitted", async ({ browser }) => {
 
   await mod.goto("/moderation");
   const card = mod.locator("article", { hasText: t2 });
-  await card.getByLabel("Reason").fill("Please add a location");
-  await card.getByRole("button", { name: "Request changes" }).click();
+  await card.getByRole("button", { name: "Decline event" }).click();
+  const decline = mod.getByRole("dialog", { name: "Decline this event" });
+  await decline.getByLabel("Reason").fill("Please add a location");
+  await decline.getByRole("button", { name: "Request changes" }).click();
   await expect(mod.getByText("Changes requested.")).toBeVisible();
 
   await m.goto("/my-events");

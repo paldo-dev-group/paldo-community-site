@@ -28,7 +28,8 @@ async function setup(browser: Browser) {
 test("approving always announces: no announcement choice, then Open WhatsApp / I posted it", async ({ browser }) => {
   const { mod, card, title, ev, close } = await setup(browser);
   await expect(card.getByLabel("Announcement")).toHaveCount(0);
-  await card.getByRole("button", { name: "Approve" }).click();
+  await card.getByRole("button", { name: "Approve event" }).click();
+  await mod.getByRole("dialog", { name: "Approve and share" }).getByRole("button", { name: "Approve and share" }).click();
   const dialog = mod.getByRole("dialog", { name: "Post to Paldo Events" });
   await expect(dialog).toBeVisible({ timeout: 30_000 });
   const slug = (await sql`select slug from events where id = ${ev.id}`)[0].slug as string;
@@ -45,7 +46,8 @@ test("approving always announces: no announcement choice, then Open WhatsApp / I
 
 test("Later leaves the announcement in the share queue", async ({ browser }) => {
   const { mod, card, title, close } = await setup(browser);
-  await card.getByRole("button", { name: "Approve" }).click();
+  await card.getByRole("button", { name: "Approve event" }).click();
+  await mod.getByRole("dialog", { name: "Approve and share" }).getByRole("button", { name: "Approve and share" }).click();
   const dialog = mod.getByRole("dialog", { name: "Post to Paldo Events" });
   await expect(dialog).toBeVisible({ timeout: 30_000 });
   await dialog.getByRole("button", { name: "Later" }).click();
