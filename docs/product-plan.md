@@ -105,7 +105,7 @@ Model: a `role` enum (`member`, `moderator`, `admin`) plus a `can_publish_direct
 | Edit own profile | No | Yes | Yes | Yes | Yes |
 | Report content | No | Yes | Yes | Yes | Yes |
 | Review submissions, unpublish, remove content | No | No | No | Yes | Yes |
-| Decide announcement (now / digest / none) | No | No | No | Yes | Yes |
+| Post the announcement to WhatsApp (approval always announces) | No | No | No | Yes | Yes |
 | Manage share queue | No | No | No | Yes | Yes |
 | Manage roles, suspend users | No | No | No | No | Yes |
 
@@ -310,7 +310,7 @@ The profile page also shows events the member shared, events they're going to (u
 
 ### 10.2 Announcement decision — Approved
 
-At approval, the moderator chooses **Announce now**, **Include in digest** (when the digest ships), or **Don't announce**. The sharer's request is shown as input.
+**Changed 2026-12-04 (founder):** approving an event always announces it. The announcement job is created in the same transaction as publishing; right after Approve, a dialog offers **Open WhatsApp** (server-generated message with the Paldo event link), **I posted it** (marks the job posted) and **Later** (stays in the Share queue). The site never posts by itself (no bot) and cannot tell whether Send was pressed, so a job counts as posted only when a moderator confirms. Members no longer choose whether to suggest an announcement. (Earlier design: moderator chose Announce now / Include in digest / Don't announce.)
 
 ### 10.3 Share queue
 

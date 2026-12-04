@@ -28,7 +28,7 @@ export async function shareEventAction(_prev: EventFormState, fd: FormData): Pro
 
   if (hasRole(profile, "moderator") || profile.canPublishDirectly) {
     const r = await publishEventDirectly(profile, parsed.data, {
-      announcement: parsed.data.announceRequested ? "announce_now" : "none",
+      announcement: "announce_now", // approval always announces; members no longer choose
     });
     if (!r.ok) return { message: MESSAGES.forbidden, values: raw };
     await applyCoverInput(profile, r.eventId, coverInput);

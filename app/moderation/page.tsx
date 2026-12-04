@@ -1,12 +1,16 @@
+import { Ban, SquareCheck, SquareX, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { ActionDialog } from "@/components/site/action-dialog";
 import { EmptyState } from "@/components/site/event-card";
 import { EventCover } from "@/components/site/event-cover";
+import { ListControls } from "@/components/site/list-controls";
 import { Notice } from "@/components/site/notice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { getPendingNewEventJob } from "@/lib/announcements/service";
 import { requireRole } from "@/lib/auth/session";
 import { FORMAT_LABEL, STATUS_LABEL, formatEventWhen, hostnameOf } from "@/lib/events/present";
 import {
@@ -16,26 +20,47 @@ import {
   approveAction, approveRevisionAction, removeCoverAction, cancelEventAction, rejectAction, rejectRevisionAction,
   requestChangesAction, restoreAction, unpublishAction,
 } from "./actions";
+import { ShareDialog } from "./share-dialog";
 
-export const metadata = { title: "Review queue" };
+export const metadata = { title: "Events for review" };
 
 type SP = Promise<{ [k: string]: string | string[] | undefined }>;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+const VIEWS = [["review", "To review"], ["published", "Published"], ["unpublished", "Unpublished"]] as const;
+type View = (typeof VIEWS)[number][0];
 
 export default function ModerationPage({ searchParams }: { searchParams: SP }) {
   return (
-    <main className="mx-auto w-full max-w-3xl flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold tracking-tight">Review queue</h1>
-        <div className="flex gap-4 text-sm">
-          <Link href="/moderation/reports" className="underline">Reports</Link>
-          <Link href="/moderation/share-queue" className="underline">Go to share queue</Link>
-        </div>
+    <main className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+        <h1 className="text-2xl font-semibold tracking-tight">Events for review</h1>
+        <Suspense fallback={null}>
+          <Controls searchParams={searchParams} />
+        </Suspense>
       </div>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <Queue searchParams={searchParams} />
       </Suspense>
+      <p className="flex gap-4 text-sm">
+        <Link href="/moderation/reports" className="underline">Reports</Link>
+        <Link href="/moderation/share-queue" className="underline">Go to share queue</Link>
+      </p>
     </main>
   );
+}
+
+async function readParams(searchParams: SP) {
+  await connection();
+  const sp = await searchParams;
+  const v = one(sp.view);
+  const view: View = v === "published" || v === "unpublished" ? v : "review";
+  const q = (one(sp.q) ?? "").slice(0, 80);
+  return { sp, view, q };
+}
+
+async function Controls({ searchParams }: { searchParams: SP }) {
+  const { view, q } = await readParams(searchParams);
+  return <ListControls basePath="/moderation" views={VIEWS} view={view} q={q} navLabel="Queue" searchLabel="Search events" />;
 }
 
 const select = "h-10 rounded-lg border bg-background px-2 text-sm";
@@ -53,74 +78,111 @@ function AnnouncementSelect({ id = "announcement" }: { id?: string }) {
   );
 }
 
+const icon = "size-6";
+const matches = (title: string, q: string) => title.toLowerCase().includes(q.trim().toLowerCase());
+
 async function Queue({ searchParams }: { searchParams: SP }) {
-  await connection();
-  await requireRole("moderator");
-  const sp = await searchParams;
-  const [pending, revisions, manageable] = await Promise.all([
-    listPendingReview(), listPendingRevisions(), listManageableEvents(),
-  ]);
+  const { sp, view, q } = await readParams(searchParams);
+  const actor = await requireRole("moderator");
   const msg = typeof sp.msg === "string" ? sp.msg : undefined;
+  const shareId = typeof sp.share === "string" && /^[0-9a-f-]{36}$/i.test(sp.share) ? sp.share : null;
+  const shareJob = shareId ? await getPendingNewEventJob(actor, shareId) : null;
+
+  let grid: React.ReactNode;
+  if (view === "review") {
+    const [pending, revisions] = await Promise.all([listPendingReview(), listPendingRevisions()]);
+    const p = pending.filter((e) => matches(e.title, q));
+    const r = revisions.filter((x) => matches(x.event.title, q));
+    grid = p.length + r.length === 0
+      ? <EmptyState title={q ? "No events match your search" : "Nothing waiting for review"} />
+      : <ul className="grid gap-4 md:grid-cols-2">
+          {p.map((e) => <li key={e.id}><PendingCard e={e} /></li>)}
+          {r.map((x) => <li key={x.id}><RevisionCard r={x} /></li>)}
+        </ul>;
+  } else {
+    const manageable = (await listManageableEvents()).filter((e) => (view === "published" ? e.status === "published" : e.status === "unpublished") && matches(e.title, q));
+    grid = manageable.length === 0
+      ? <EmptyState title={q ? "No events match your search" : view === "published" ? "No live events" : "No unpublished events"} />
+      : <ul className="grid gap-4 md:grid-cols-2">{manageable.map((e) => <li key={e.id}><ManageCard e={e} /></li>)}</ul>;
+  }
 
   return (
     <>
       <Notice msg={msg} />
+      {shareJob && <ShareDialog job={shareJob} />}
+      {grid}
+    </>
+  );
+}
 
-      <section aria-labelledby="new" className="flex flex-col gap-3">
-        <h2 id="new" className="text-lg font-semibold">New events ({pending.length})</h2>
-        {pending.length === 0 && <EmptyState title="Nothing waiting for review" />}
-        {pending.map((e) => (
-          <article key={e.id} className="rounded-lg border p-4">
-            {e.coverPath && (
-              <div className="mb-3 flex max-w-sm flex-col gap-2">
-                <EventCover event={e} size="thumb" />
-                <form>
-                  <input type="hidden" name="eventId" value={e.id} />
-                  <Button type="submit" formAction={removeCoverAction} variant="outline" size="sm">Remove cover image</Button>
-                </form>
-              </div>
-            )}
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-semibold">{e.title}</h3>
-              {e.format && <Badge variant="secondary">{FORMAT_LABEL[e.format]}</Badge>}
-            </div>
-            <p className="mt-1 text-sm text-muted-foreground">{formatEventWhen(e.startsAt, e.endsAt, e.timezone)}</p>
-            <p className="text-sm text-muted-foreground">
-              Shared by {e.sharer}{e.announceRequested ? " · asked for an announcement" : ""}
-            </p>
-            <p className="mt-2 text-sm">
-              <a href={e.url} target="_blank" rel="noopener noreferrer nofollow" className="underline">
-                {hostnameOf(e.url)}
-              </a>{" "}
-              <span className="text-muted-foreground">(opens the shared link — check it before approving)</span>
-            </p>
-            {e.note && <p className="mt-1 text-sm">{e.note}</p>}
-            <form className="mt-3 flex flex-wrap items-center gap-2">
+/** Card frame from the design: cover left, amber title, details, and an icon row for the actions. */
+function CardShell({ e, children, actions }: { e: EventRow; children?: React.ReactNode; actions: React.ReactNode }) {
+  return (
+    <article className="flex h-full flex-col overflow-hidden rounded-md border border-foreground/90 bg-background sm:flex-row">
+      <div className="sm:w-[31%] sm:shrink-0"><EventCover event={e} size="thumb" fill /></div>
+      <div className="min-w-0 flex-1 p-3 sm:p-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="line-clamp-2 text-xl font-medium text-highlight">
+            <a href={`/events/${e.slug}`} className="hover:underline focus-visible:outline-2 focus-visible:outline-ring">{e.title}</a>
+          </h2>
+          {e.format && <Badge variant="secondary">{FORMAT_LABEL[e.format]}</Badge>}
+          {e.status !== "pending_review" && <Badge variant={e.status === "published" ? "default" : "outline"}>{STATUS_LABEL[e.status]}</Badge>}
+        </div>
+        <p className="mt-1 text-sm">{formatEventWhen(e.startsAt, e.endsAt, e.timezone)}</p>
+        {children}
+        <div className="mt-2 flex flex-wrap items-center gap-1">{actions}</div>
+      </div>
+    </article>
+  );
+}
+
+function RemoveCover({ e }: { e: EventRow }) {
+  if (!e.coverPath) return null;
+  return (
+    <form>
+      <input type="hidden" name="eventId" value={e.id} />
+      <Button type="submit" formAction={removeCoverAction} variant="outline" size="sm">Remove cover image</Button>
+    </form>
+  );
+}
+
+function PendingCard({ e }: { e: EventRow & { sharer: string } }) {
+  return (
+    <CardShell
+      e={e}
+      actions={
+        <>
+          <ActionDialog label="Approve event" title="Approve and share" icon={<SquareCheck aria-hidden="true" className={icon} />}>
+            <p className="text-sm">Publishes the event and shows the announcement to post in the Paldo Events WhatsApp group.</p>
+            <form>
               <input type="hidden" name="eventId" value={e.id} />
               <input type="hidden" name="version" value={e.updatedAt.toISOString()} />
-              <AnnouncementSelect id={`ann-${e.id}`} />
-              <Button type="submit" formAction={approveAction} size="sm">Approve</Button>
-              <label htmlFor={`reason-${e.id}`} className="sr-only">Reason</label>
-              <Input id={`reason-${e.id}`} name="reason" placeholder="Reason (needed to reject or ask for changes)" className="min-w-48 flex-1" />
-              <Button type="submit" formAction={requestChangesAction} variant="outline" size="sm">Request changes</Button>
-              <Button type="submit" formAction={rejectAction} variant="destructive" size="sm">Reject</Button>
+              <Button type="submit" formAction={approveAction}>Approve and share</Button>
             </form>
-          </article>
-        ))}
-      </section>
-
-      <section aria-labelledby="edits" className="flex flex-col gap-3">
-        <h2 id="edits" className="text-lg font-semibold">Edits to live events ({revisions.length})</h2>
-        {revisions.length === 0 && <EmptyState title="No edits waiting" />}
-        {revisions.map((r) => <RevisionCard key={r.id} r={r} />)}
-      </section>
-
-      <section aria-labelledby="live" className="flex flex-col gap-3">
-        <h2 id="live" className="text-lg font-semibold">Live and unpublished events</h2>
-        {manageable.length === 0 && <EmptyState title="No live events" />}
-        {manageable.map((e) => <ManageRow key={e.id} e={e} />)}
-      </section>
-    </>
+          </ActionDialog>
+          <ActionDialog label="Decline event" title="Decline this event" icon={<SquareX aria-hidden="true" className={icon} />}>
+            <form className="flex flex-col gap-3">
+              <input type="hidden" name="eventId" value={e.id} />
+              <label htmlFor={`reason-${e.id}`} className="text-sm">Reason (needed to reject or ask for changes)</label>
+              <Input id={`reason-${e.id}`} name="reason" />
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" formAction={requestChangesAction} variant="outline">Request changes</Button>
+                <Button type="submit" formAction={rejectAction} variant="destructive">Reject</Button>
+              </div>
+            </form>
+          </ActionDialog>
+          <RemoveCover e={e} />
+        </>
+      }
+    >
+      <p className="text-sm">Shared by {e.sharer}</p>
+      {e.location && <p className="mt-1 text-sm">{e.location}</p>}
+      <p className="mt-1 text-sm">
+        <a href={e.url} target="_blank" rel="noopener noreferrer nofollow" className="underline">{hostnameOf(e.url)}</a>{" "}
+        <span className="text-muted-foreground">(opens the shared link: check it before approving)</span>
+      </p>
+      {e.note && <p className="mt-1 line-clamp-3 text-sm">{e.note}</p>}
+    </CardShell>
   );
 }
 
@@ -135,57 +197,74 @@ function RevisionCard({ r }: { r: RevisionItem }) {
     .map((k) => ({ k, from: String(live[k] instanceof Date ? (live[k] as Date).toISOString() : (live[k] ?? "—")), to: String(r.proposed[k] ?? "—") }))
     .filter((c) => c.from !== c.to);
   return (
-    <article className="rounded-lg border p-4">
-      <h3 className="font-semibold">{r.event.title}</h3>
-      <p className="text-sm text-muted-foreground">Edit by {r.author}</p>
-      <dl className="mt-2 flex flex-col gap-1 text-sm">
+    <CardShell
+      e={r.event}
+      actions={
+        <>
+          <ActionDialog label="Approve change" title="Approve this change" icon={<SquareCheck aria-hidden="true" className={icon} />}>
+            <form className="flex flex-col gap-3">
+              <input type="hidden" name="revisionId" value={r.id} />
+              <AnnouncementSelect id={`rann-${r.id}`} />
+              <Button type="submit" formAction={approveRevisionAction}>Approve change</Button>
+            </form>
+          </ActionDialog>
+          <ActionDialog label="Reject change" title="Reject this change" icon={<SquareX aria-hidden="true" className={icon} />}>
+            <form className="flex flex-col gap-3">
+              <input type="hidden" name="revisionId" value={r.id} />
+              <label htmlFor={`rreason-${r.id}`} className="text-sm">Reason (needed to reject)</label>
+              <Input id={`rreason-${r.id}`} name="reason" />
+              <Button type="submit" formAction={rejectRevisionAction} variant="destructive">Reject</Button>
+            </form>
+          </ActionDialog>
+        </>
+      }
+    >
+      <p className="text-sm text-soft">Edit to a live event, by {r.author}</p>
+      <dl className="mt-1 flex flex-col gap-1 text-sm">
         {changes.map((c) => (
           <div key={c.k}>
             <dt className="inline font-medium">{FIELD_LABEL[c.k]}: </dt>
-            <dd className="inline"><span className="line-through text-muted-foreground">{c.from}</span> → {c.to}</dd>
+            <dd className="inline"><span className="text-muted-foreground line-through">{c.from}</span> → {c.to}</dd>
           </div>
         ))}
       </dl>
-      <form className="mt-3 flex flex-wrap items-center gap-2">
-        <input type="hidden" name="revisionId" value={r.id} />
-        <AnnouncementSelect id={`rann-${r.id}`} />
-        <Button type="submit" formAction={approveRevisionAction} size="sm">Approve change</Button>
-        <label htmlFor={`rreason-${r.id}`} className="sr-only">Reason</label>
-        <Input id={`rreason-${r.id}`} name="reason" placeholder="Reason (needed to reject)" className="min-w-48 flex-1" />
-        <Button type="submit" formAction={rejectRevisionAction} variant="destructive" size="sm">Reject</Button>
-      </form>
-    </article>
+    </CardShell>
   );
 }
 
-function ManageRow({ e }: { e: EventRow }) {
+function ManageCard({ e }: { e: EventRow }) {
+  const reasonForm = (action: (fd: FormData) => Promise<void>, button: string, variant: "outline" | "destructive") => (
+    <form className="flex flex-col gap-3">
+      <input type="hidden" name="eventId" value={e.id} />
+      <label htmlFor={`mreason-${button}-${e.id}`} className="text-sm">Reason</label>
+      <Input id={`mreason-${button}-${e.id}`} name="reason" />
+      <Button type="submit" formAction={action} variant={variant}>{button}</Button>
+    </form>
+  );
   return (
-    <article className="rounded-lg border p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <a href={`/events/${e.slug}`} className="font-semibold hover:underline">{e.title}</a>
-        <Badge variant={e.status === "published" ? "default" : "outline"}>{STATUS_LABEL[e.status]}</Badge>
-      </div>
-      {e.coverPath && (
-        <form className="mt-2 flex items-center gap-3">
-          <input type="hidden" name="eventId" value={e.id} />
-          <div className="w-32"><EventCover event={e} size="thumb" /></div>
-          <Button type="submit" formAction={removeCoverAction} variant="outline" size="sm">Remove cover image</Button>
-        </form>
-      )}
-      <p className="text-sm text-muted-foreground">{formatEventWhen(e.startsAt, e.endsAt, e.timezone)}</p>
-      <form className="mt-3 flex flex-wrap items-center gap-2">
-        <input type="hidden" name="eventId" value={e.id} />
-        {e.status === "published" ? (
+    <CardShell
+      e={e}
+      actions={
+        e.status === "published" ? (
           <>
-            <label htmlFor={`mreason-${e.id}`} className="sr-only">Reason</label>
-            <Input id={`mreason-${e.id}`} name="reason" placeholder="Reason" className="min-w-48 flex-1" />
-            <Button type="submit" formAction={unpublishAction} variant="outline" size="sm">Unpublish</Button>
-            <Button type="submit" formAction={cancelEventAction} variant="destructive" size="sm">Mark cancelled</Button>
+            <ActionDialog label="Unpublish event" title="Unpublish this event" icon={<Trash2 aria-hidden="true" className={icon} />}>
+              {reasonForm(unpublishAction, "Unpublish", "outline")}
+            </ActionDialog>
+            <ActionDialog label="Cancel event" title="Mark this event as cancelled" icon={<Ban aria-hidden="true" className={icon} />}>
+              {reasonForm(cancelEventAction, "Mark cancelled", "destructive")}
+            </ActionDialog>
+            <RemoveCover e={e} />
           </>
         ) : (
-          <Button type="submit" formAction={restoreAction} variant="outline" size="sm">Restore</Button>
-        )}
-      </form>
-    </article>
+          <ActionDialog label="Restore event" title="Restore this event" icon={<Undo2 aria-hidden="true" className={icon} />}>
+            <p className="text-sm">Puts the event back on the site. No new announcement is created.</p>
+            <form>
+              <input type="hidden" name="eventId" value={e.id} />
+              <Button type="submit" formAction={restoreAction}>Restore</Button>
+            </form>
+          </ActionDialog>
+        )
+      }
+    />
   );
 }

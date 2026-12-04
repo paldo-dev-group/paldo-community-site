@@ -210,8 +210,8 @@ export type PublishDirectResult =
 
 /**
  * Moderators/admins, and members with the publish flag, skip review.
- * Flagged members cannot choose the announcement: if they asked for one, the job lands in
- * the share queue where a moderator still decides whether to post or skip it.
+ * Flagged members cannot choose the announcement: approval-style announcing is always on, so the job
+ * lands in the share queue where a moderator still decides whether to post or skip it.
  */
 export async function publishEventDirectly(
   actor: Profile,
@@ -225,7 +225,7 @@ export async function publishEventDirectly(
   const now = opts.now ?? new Date();
   const decision: AnnouncementDecision = moderator
     ? (opts.announcement ?? "none")
-    : (input.announceRequested ? "announce_now" : "none");
+    : "announce_now";
 
   return db.transaction(async (tx) => {
     const created = await insertEvent(tx, actor, input, "published", now);

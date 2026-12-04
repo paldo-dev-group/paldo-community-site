@@ -27,13 +27,14 @@ const describe = (id: string, hint: boolean, error: boolean) =>
   [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
 
 export function EventForm({
-  action, initial, submitLabel, showAnnounce = true, extraFields, cover,
+  action, initial, submitLabel, extraFields, cover, secondary,
 }: {
   action: (prev: EventFormState, fd: FormData) => Promise<EventFormState>;
   initial: EventFormValues;
   submitLabel: string;
-  showAnnounce?: boolean;
   extraFields?: React.ReactNode;
+  /** An extra button beside the submit button (e.g. Cancel). */
+  secondary?: React.ReactNode;
   /** Show the cover picker. `initialDataUrl` is a cover read from the page; `existingSrc` is the saved one. */
   cover?: { initialDataUrl?: string; existingSrc?: string };
 }) {
@@ -110,17 +111,14 @@ export function EventForm({
           <input type="checkbox" name="showAttribution" defaultChecked={v.showAttribution} className="mt-1" />
           <span>Show my name as the person who shared this</span>
         </label>
-        {showAnnounce && (
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" name="announceRequested" defaultChecked={v.announceRequested} className="mt-1" />
-            <span>Suggest announcing this in the Paldo Events WhatsApp group (a moderator decides)</span>
-          </label>
-        )}
       </fieldset>
 
-      <Button type="submit" disabled={pending} className="self-start">
-        {pending ? "Saving…" : submitLabel}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving…" : submitLabel}
+        </Button>
+        {secondary}
+      </div>
     </form>
   );
 }
