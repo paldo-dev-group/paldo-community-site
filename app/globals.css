@@ -107,3 +107,15 @@
     color-scheme: dark;
   }
 }
+/* Side drawer (components/site/drawer.tsx): slides in from the right; slides out before it closes. */
+@keyframes drawer-in { from { transform: translateX(100%); } }
+@keyframes drawer-out { to { transform: translateX(100%); } }
+@keyframes drawer-backdrop-in { from { opacity: 0; } }
+@keyframes drawer-backdrop-out { to { opacity: 0; } }
+.drawer[open] { animation: drawer-in 250ms cubic-bezier(0.22, 1, 0.36, 1); }
+.drawer[open]::backdrop { animation: drawer-backdrop-in 250ms ease-out; }
+.drawer[data-closing] { animation: drawer-out 200ms ease-in forwards; }
+.drawer[data-closing]::backdrop { animation: drawer-backdrop-out 200ms ease-in forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .drawer, .drawer::backdrop { animation: none !important; }
+}

@@ -145,3 +145,41 @@ test("the same event can be opened and closed twice in a row", async ({ browser 
   await expect(dialog).toHaveCount(0);
   await guest.close(); await ctx.close();
 });
+
+test("the drawer slides in, and slides out before it closes", async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const { title } = await newEvent(ctx);
+  const guest = await browser.newPage();
+  const dialog = await openFromList(guest, title);
+  await expect(dialog).toBeVisible({ timeout: 60_000 });
+  expect(await dialog.evaluate((d) => getComputedStyle(d).animationName)).toBe("drawer-in");
+
+  // Read the state in the same tick as the click: still open, now sliding out.
+  const right = await guest.evaluate(() => {
+    const d = document.querySelector("dialog")!;
+    (d.querySelector('button[aria-label="Close"]') as HTMLButtonElement).click();
+    return { open: d.open, closing: d.hasAttribute("data-closing"), animation: getComputedStyle(d).animationName };
+  });
+  expect(right).toEqual({ open: true, closing: true, animation: "drawer-out" });
+  await expect(dialog).toHaveCount(0);
+  await expect(guest).toHaveURL(/\/events\?q=/);
+  await guest.close(); await ctx.close();
+});
+
+test("with reduced motion the drawer opens and closes without sliding", async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const { title } = await newEvent(ctx);
+  const guest = await browser.newPage();
+  await guest.emulateMedia({ reducedMotion: "reduce" });
+  const dialog = await openFromList(guest, title);
+  await expect(dialog).toBeVisible({ timeout: 60_000 });
+  expect(await dialog.evaluate((d) => getComputedStyle(d).animationName)).toBe("none");
+  const open = await guest.evaluate(() => {
+    const d = document.querySelector("dialog")!;
+    (d.querySelector('button[aria-label="Close"]') as HTMLButtonElement).click();
+    return d.open;
+  });
+  expect(open).toBe(false);
+  await expect(guest).toHaveURL(/\/events\?q=/);
+  await guest.close(); await ctx.close();
+});
