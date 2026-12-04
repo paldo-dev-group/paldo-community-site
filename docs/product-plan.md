@@ -80,7 +80,7 @@ Estimates assume one part-time developer and must be re-estimated once the team 
 | Event recaps with photos | P0 | 3 |
 | Reporting content | P0 | 3 |
 | ICS feed, SEO structured data | P0 | 4 |
-| Member directory and search | P1 | Later |
+| Member directory and search | P1 | Built 2026-12-04 ("Paldo Gang", `/members`; see D14) |
 | Weekly digest | P1 | Later |
 | Project showcase, Opportunities | P1 | Later |
 | Learning resources, mentorship | P2 | Later |
@@ -590,6 +590,7 @@ Test layers: unit (validation, URL normalization, social platform detection, tem
 | D11 | Recap photo moderation | Publish immediately; report + takedown | **Approved** (2026-11-30, Slice 3 answers; private bucket, signed links; JPEG/PNG/WebP only) |
 | D12 | Default profile visibility | Members only; public opt-in | Built as recommended. **Awaiting your confirmation** |
 | D13 | Icon set and image-processing dependencies | Simple Icons (verify coverage) + `sharp` | `sharp` approved and in use. **Awaiting your confirmation** of the icon set |
+| D14 | Paldo Gang member directory | — | **Approved** (2026-12-04): signed-in members see every listed member; guests see only listed members with a public profile; members are listed by default and can opt out in settings; a Role field (Developer, Designer, Data Engineer, Cybersecurity, DevOps, Cloud Engineer, Other) drives the filter pills (migration 0009) |
 
 ## 18. Change log
 
@@ -613,6 +614,8 @@ Test layers: unit (validation, URL normalization, social platform detection, tem
 | v1.2 | Announcement template links to the event page to drive attendance | Supports the Going feature |
 | v1.3 | Self-service account deletion, admin suspend and reinstate, per-member rate limits in Postgres, startup environment checks | Slice 5 launch readiness. Suspended members' published events stay public with the name hidden (owner decision) |
 | v1.4 | Link prefill on the share form via a hardened fetcher (reverses the v1 no-fetch rule for this module only) | Saves members typing; founder approved option A on 2026-11-30 |
+| v1.5 | Approval always announces: a dialog after Approve offers Open WhatsApp / I posted it / Later; member "suggest announcing" checkbox removed | Founder decision 2026-12-04 (UI redesign slice 3) |
+| v1.6 | Paldo Gang member directory moved from "Later" into scope (D14) | Founder decision 2026-12-04 |
 
 ## 19. Definition of done (v1)
 

@@ -212,7 +212,7 @@ describe("delete own account", () => {
     if (!ev.ok) throw new Error(ev.error);
     fx.track(ev.eventId);
     await approveTest(mod, ev.eventId, { announcement: "none" });
-    const input = { displayName: "Back again", headline: "x", bio: "personal text", location: "Manila", skills: [], openTo: [], visibility: "public" as const };
+    const input = { displayName: "Back again", headline: "x", bio: "personal text", location: "Manila", skills: [], openTo: [], visibility: "public" as const, profession: null, listedInDirectory: true };
 
     expect(await deleteOwnAccount(m)).toEqual({ ok: true });
     // `m` still says "active" in memory, exactly like a request that started before the deletion.

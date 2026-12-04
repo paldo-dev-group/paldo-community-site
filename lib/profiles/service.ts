@@ -23,7 +23,8 @@ export async function updateProfileDetails(actor: Profile, input: ProfileEditInp
     if (!(await lockActiveProfile(tx, actor.id))) return false;
     await tx.update(profiles).set({
       displayName: input.displayName, headline: input.headline, bio: input.bio, location: input.location,
-      skills: input.skills, openTo: input.openTo, visibility: input.visibility, updatedAt: new Date(),
+      skills: input.skills, openTo: input.openTo, visibility: input.visibility,
+      profession: input.profession, listedInDirectory: input.listedInDirectory, updatedAt: new Date(),
     }).where(eq(profiles.id, actor.id));
     await writeAudit(tx, { actorId: actor.id, action: "profile.updated", entityType: "profile", entityId: actor.id });
     return true;

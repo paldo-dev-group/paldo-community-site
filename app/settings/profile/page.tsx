@@ -64,6 +64,7 @@ async function Settings({ searchParams }: { searchParams: SP }) {
         <ProfileForm initial={{
           displayName: profile.displayName, headline: profile.headline ?? "", bio: profile.bio ?? "", location: profile.location ?? "",
           skills: profile.skills.join(", "), openTo: profile.openTo, visibility: profile.visibility,
+          profession: profile.profession ?? "", listedInDirectory: profile.listedInDirectory,
         }} />
       </section>
 

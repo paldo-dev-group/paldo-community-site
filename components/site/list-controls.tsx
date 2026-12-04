@@ -14,7 +14,7 @@ export function ListControls({ basePath, views, view, q, navLabel, searchLabel }
 }) {
   return (
     <div className="flex flex-1 flex-col gap-3 md:flex-row md:items-center md:justify-between">
-      <nav aria-label={navLabel} className="flex items-center gap-2">
+      <nav aria-label={navLabel} className="flex flex-wrap items-center gap-2">
         {views.map(([key, label]) => (
           <Link key={key} href={`${basePath}?view=${key}`} aria-current={view === key ? "page" : undefined}
             className={`${pill} ${view === key ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>

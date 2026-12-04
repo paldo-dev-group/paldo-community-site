@@ -49,6 +49,19 @@ export const OPEN_TO_LABEL: Record<(typeof OPEN_TO_OPTIONS)[number], string> = {
 };
 export const MAX_SKILLS = 10;
 
+/** The member's role for the Paldo Gang directory pills (not their permission role). */
+export const PROFESSION_OPTIONS = ["developer", "designer", "data_engineer", "cybersecurity", "devops", "cloud_engineer", "other"] as const;
+export type Profession = (typeof PROFESSION_OPTIONS)[number];
+export const PROFESSION_LABEL: Record<Profession, string> = {
+  developer: "Developer",
+  designer: "Designer",
+  data_engineer: "Data Engineer",
+  cybersecurity: "Cybersecurity",
+  devops: "DevOps",
+  cloud_engineer: "Cloud Engineer",
+  other: "Other",
+};
+
 export type ProfileEditInput = {
   displayName: string;
   headline: string | null;
@@ -57,6 +70,8 @@ export type ProfileEditInput = {
   skills: string[];
   openTo: (typeof OPEN_TO_OPTIONS)[number][];
   visibility: "members" | "public";
+  profession: Profession | null;
+  listedInDirectory: boolean;
 };
 export type ProfileEditErrors = Partial<Record<keyof ProfileEditInput | "form", string[]>>;
 export type ProfileEditResult = { ok: true; data: ProfileEditInput } | { ok: false; errors: ProfileEditErrors };
@@ -76,7 +91,7 @@ export function parseSkills(raw: string): string[] {
 
 type RawProfile = {
   displayName?: unknown; headline?: unknown; bio?: unknown; location?: unknown;
-  skills?: unknown; openTo?: unknown; visibility?: unknown;
+  skills?: unknown; openTo?: unknown; visibility?: unknown; profession?: unknown; listedInDirectory?: unknown;
 };
 
 export function parseProfileEdit(raw: RawProfile): ProfileEditResult {
@@ -106,7 +121,9 @@ export function parseProfileEdit(raw: RawProfile): ProfileEditResult {
     (v): v is (typeof OPEN_TO_OPTIONS)[number] => (OPEN_TO_OPTIONS as readonly unknown[]).includes(v),
   );
   const visibility = raw.visibility === "public" ? "public" : "members";
+  const profession = (PROFESSION_OPTIONS as readonly unknown[]).includes(raw.profession) ? (raw.profession as Profession) : null;
+  const listedInDirectory = raw.listedInDirectory === "on";
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, data: { displayName, headline, bio, location, skills, openTo: [...new Set(openTo)], visibility } };
+  return { ok: true, data: { displayName, headline, bio, location, skills, openTo: [...new Set(openTo)], visibility, profession, listedInDirectory } };
 }

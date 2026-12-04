@@ -64,6 +64,13 @@
       "when": 1796027890217,
       "tag": "0008_funny_karen_page",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796397475301,
+      "tag": "0009_slimy_paladin",
+      "breakpoints": true
     }
   ]
 }
