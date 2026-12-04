@@ -14,7 +14,7 @@ type SP = Promise<{ [k: string]: string | string[] | undefined }>;
 export default function AccountPage({ searchParams }: { searchParams: SP }) {
   return (
     <main className="flex mx-auto w-full max-w-3xl *:max-w-prose flex-col gap-6">
-      <h1 className="text-2xl font-bold tracking-tight">Your account</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Your account</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <Delete searchParams={searchParams} />
       </Suspense>
@@ -34,7 +34,7 @@ async function Delete({ searchParams }: { searchParams: SP }) {
           Your account is suspended, so most of the site is closed to you. You can still delete your account here.
         </p>
       )}
-      <section aria-labelledby="delete" className="flex flex-col gap-3 rounded-lg border border-destructive/40 p-4">
+      <section aria-labelledby="delete" className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-card p-5">
         <h2 id="delete" className="text-lg font-semibold">Delete my account</h2>
         <p>This cannot be undone. When you delete your account:</p>
         <ul className="list-disc space-y-1 pl-5 text-sm">

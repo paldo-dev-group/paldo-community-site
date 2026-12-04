@@ -3,6 +3,7 @@ import type { Role } from "@/lib/auth/roles";
 import { hasRole } from "@/lib/auth/roles";
 import { db } from "@/lib/db/client";
 import { events, profiles, recapPhotos, recapPosts } from "@/lib/db/schema";
+import { memberRecapsWhere } from "@/lib/profiles/queries";
 
 /** Visible posts by active members on published events. Hidden and deleted content is never counted. */
 export async function recapCount(eventId: string): Promise<number> {
@@ -55,7 +56,7 @@ export async function listMemberRecaps(profileId: string, limit = 10) {
   return db
     .select({ id: recapPosts.id, bodyMd: recapPosts.bodyMd, createdAt: recapPosts.createdAt, slug: events.slug, title: events.title })
     .from(recapPosts).innerJoin(events, eq(recapPosts.eventId, events.id))
-    .where(and(eq(recapPosts.authorId, profileId), eq(recapPosts.status, "visible"), eq(events.status, "published")))
+    .where(memberRecapsWhere(profileId))
     .orderBy(desc(recapPosts.createdAt)).limit(limit);
 }
 
