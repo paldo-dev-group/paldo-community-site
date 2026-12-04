@@ -1,0 +1,60 @@
+import { expect, test } from "@playwright/test";
+import { cleanup, insertPublishedEvent, signInAs, sql } from "./helpers";
+
+const PREFIX = "E2E Landing";
+
+// The shared connection is left open on purpose: all specs in a worker share it.
+test.afterAll(async () => { await cleanup(PREFIX); });
+
+test("landing page follows the design: Upcoming Events heading, no hero, header and footer", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Upcoming Events" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: "Tech events from the Paldo community" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "PDG, Paldo Developers Group home" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Privacy notice" })).toBeVisible();
+});
+
+test("an upcoming event shows as a card with its title, place and sharer", async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const me = await signInAs(ctx, "member");
+  const title = `${PREFIX} card ${Math.random().toString(36).slice(2, 6)}`;
+  const ev = await insertPublishedEvent(me.id, title);
+  // Soonest upcoming event (the landing page shows the first six) and attributed to its sharer.
+  await sql`update events set starts_at = now() + interval '1 minute', show_attribution = true where id = ${ev.id}`;
+  const page = await ctx.newPage();
+  await page.goto("/");
+  const card = page.getByRole("link", { name: new RegExp(title) });
+  await expect(card).toBeVisible({ timeout: 60_000 });
+  await expect(card).toContainText(/shared by/i);
+  await ctx.close();
+});
+
+test("other pages keep their own narrow column on desktop (only the landing page is wide)", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await signInAs(ctx, "member");
+  const page = await ctx.newPage();
+  await page.goto("/share");
+  await expect(page.getByRole("heading", { level: 1, name: "Share an event" })).toBeVisible({ timeout: 60_000 });
+  const width = (await page.locator("main").first().boundingBox())?.width ?? 0;
+  expect(width).toBeLessThanOrEqual(768);
+  await ctx.close();
+});
+
+test("user menu closes on Escape and after following one of its links", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await signInAs(ctx, "member");
+  const page = await ctx.newPage();
+  await page.goto("/");
+  const menu = page.locator("header details");
+  await expect(menu).toBeVisible({ timeout: 60_000 });
+  await menu.locator("summary").click();
+  await expect(menu).toHaveJSProperty("open", true);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveJSProperty("open", false);
+  await menu.locator("summary").click();
+  await menu.getByRole("link", { name: "My events" }).click();
+  await expect(page).toHaveURL(/\/my-events/, { timeout: 60_000 });
+  await expect(menu).toHaveJSProperty("open", false);
+  await ctx.close();
+});

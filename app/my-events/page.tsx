@@ -17,7 +17,7 @@ type SP = Promise<{ [k: string]: string | string[] | undefined }>;
 
 export default function MyEventsPage({ searchParams }: { searchParams: SP }) {
   return (
-    <main className="flex flex-col gap-4">
+    <main className="mx-auto w-full max-w-3xl flex flex-col gap-4">
       <h1 className="text-2xl font-bold tracking-tight">My events</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <MyEvents searchParams={searchParams} />

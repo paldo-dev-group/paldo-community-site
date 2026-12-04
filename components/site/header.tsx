@@ -1,24 +1,27 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Button } from "@/components/ui/button";
-import { signOut } from "@/app/sign-in/actions";
+import { UserMenu } from "@/components/site/user-menu";
+import { cn } from "cn";
+import { buttonVariants } from "@/components/ui/button";
 import { hasRole } from "@/lib/auth/roles";
 import { getCurrentProfile } from "@/lib/auth/session";
 import { pendingJobCount, pendingReviewCount } from "@/lib/events/queries";
 
-const link = "rounded px-2 py-1 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
+const link = "rounded px-1 py-1 text-base sm:px-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
 
 export function SiteHeader() {
   return (
-    <header className="border-b">
-      <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-        <Link href="/" className="mr-2 text-base font-bold">Paldo Devs</Link>
-        <nav aria-label="Main" className="flex flex-1 flex-wrap items-center gap-1">
+    <header>
+      <div className="mx-auto flex w-full max-w-[1440px] items-center gap-x-2 px-4 py-4 sm:gap-x-4 md:px-16">
+        <Link href="/" aria-label="PDG, Paldo Developers Group home" className="font-logo text-3xl leading-none text-brand sm:text-4xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:text-5xl">
+          PDG
+        </Link>
+        <nav aria-label="Main" className="flex flex-1 items-center sm:ml-2">
           <Link href="/events" className={link}>Events</Link>
-          <Suspense fallback={null}>
-            <AuthNav />
-          </Suspense>
         </nav>
+        <Suspense fallback={null}>
+          <AuthNav />
+        </Suspense>
       </div>
     </header>
   );
@@ -26,35 +29,13 @@ export function SiteHeader() {
 
 async function AuthNav() {
   const profile = await getCurrentProfile();
-  if (!profile) {
-    return (
-      <span className="ml-auto flex items-center gap-1">
-        <Link href="/sign-in" className={link}>Sign in</Link>
-      </span>
-    );
-  }
+  if (!profile) return <Link href="/sign-in" className={buttonVariants()}>Sign in</Link>;
   const moderator = hasRole(profile, "moderator");
   const [reviews, jobs] = moderator ? await Promise.all([pendingReviewCount(), pendingJobCount()]) : [0, 0];
   return (
-    <>
-      <Link href="/share" className={link}>Share an event</Link>
-      <Link href="/my-events" className={link}>My events</Link>
-      <Link href="/settings/profile" className={link}>Profile</Link>
-      {hasRole(profile, "admin") && <Link href="/moderation/members" className={link}>Members</Link>}
-      {moderator && (
-        <>
-          <Link href="/moderation" className={link}>
-            Review{reviews > 0 && <span aria-label={`${reviews} waiting`}> ({reviews})</span>}
-          </Link>
-          <Link href="/moderation/share-queue" className={link}>
-            Share queue{jobs > 0 && <span aria-label={`${jobs} waiting`}> ({jobs})</span>}
-          </Link>
-        </>
-      )}
-      <form action={signOut} className="ml-auto flex items-center gap-2">
-        <span className="hidden text-sm text-muted-foreground sm:inline">{profile.displayName}</span>
-        <Button type="submit" variant="outline" size="sm">Sign out</Button>
-      </form>
-    </>
+    <div className="flex items-center gap-2 sm:gap-3">
+      <Link href="/share" className={cn(buttonVariants(), "px-3 sm:px-5")}>+ Event</Link>
+      <UserMenu profile={profile} reviews={reviews} jobs={jobs} />
+    </div>
   );
 }

@@ -18,7 +18,7 @@ const TYPE_LABEL = { new_event: "New event", update: "Update", cancelled: "Cance
 
 export default function ShareQueuePage({ searchParams }: { searchParams: SP }) {
   return (
-    <main className="flex flex-col gap-4">
+    <main className="mx-auto w-full max-w-3xl flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold tracking-tight">Share queue</h1>
         <Link href="/moderation" className="text-sm underline">Back to review queue</Link>

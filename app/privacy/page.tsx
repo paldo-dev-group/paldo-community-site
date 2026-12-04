@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <main className="flex max-w-prose flex-col gap-6">
+    <main className="flex mx-auto w-full max-w-3xl *:max-w-prose flex-col gap-6">
       <h1 className="text-2xl font-bold tracking-tight">Privacy notice</h1>
       <LegalDraftNotice />
       <p>

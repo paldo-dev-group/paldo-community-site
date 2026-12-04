@@ -10,7 +10,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
   }, [error]);
 
   return (
-    <main className="flex flex-col items-start gap-3">
+    <main className="mx-auto w-full max-w-3xl flex flex-col items-start gap-3">
       <h1 className="text-2xl font-bold tracking-tight">Something went wrong</h1>
       <p role="alert" className="text-muted-foreground">
         We couldn&apos;t load this page. You can try again, or come back in a few minutes.

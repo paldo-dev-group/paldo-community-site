@@ -13,7 +13,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default function EventsPage({ searchParams }: { searchParams: SP }) {
   return (
-    <main className="flex flex-col gap-4">
+    <main className="mx-auto w-full max-w-3xl flex flex-col gap-4">
       <h1 className="text-2xl font-bold tracking-tight">Events</h1>
       <p className="text-sm text-muted-foreground">
         Want these in your calendar?{" "}
@@ -41,7 +41,7 @@ async function Results({ searchParams }: { searchParams: SP }) {
         <label htmlFor="q" className="sr-only">Search events</label>
         <Input id="q" name="q" defaultValue={q} placeholder="Search by title" className="max-w-xs" />
         <label htmlFor="format" className="sr-only">Format</label>
-        <select id="format" name="format" defaultValue={format ?? ""} className="h-8 rounded-lg border bg-background px-2 text-sm">
+        <select id="format" name="format" defaultValue={format ?? ""} className="h-10 rounded-lg border bg-background px-2 text-sm">
           <option value="">Any format</option>
           <option value="online">Online</option>
           <option value="in_person">In person</option>

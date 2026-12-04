@@ -23,7 +23,7 @@ type SP = Promise<{ [k: string]: string | string[] | undefined }>;
 
 export default function ModerationPage({ searchParams }: { searchParams: SP }) {
   return (
-    <main className="flex flex-col gap-6">
+    <main className="mx-auto w-full max-w-3xl flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold tracking-tight">Review queue</h1>
         <div className="flex gap-4 text-sm">
@@ -38,7 +38,7 @@ export default function ModerationPage({ searchParams }: { searchParams: SP }) {
   );
 }
 
-const select = "h-8 rounded-lg border bg-background px-2 text-sm";
+const select = "h-10 rounded-lg border bg-background px-2 text-sm";
 
 function AnnouncementSelect({ id = "announcement" }: { id?: string }) {
   return (

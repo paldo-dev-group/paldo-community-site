@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default function EventPage({ params, searchParams }: Props) {
   return (
-    <main>
+    <main className="mx-auto w-full max-w-3xl">
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <EventDetail params={params} searchParams={searchParams} />
       </Suspense>

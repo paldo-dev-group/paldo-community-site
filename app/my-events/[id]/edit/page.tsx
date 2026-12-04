@@ -16,7 +16,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export default function EditPage({ params }: Props) {
   return (
-    <main className="flex flex-col gap-4">
+    <main className="mx-auto w-full max-w-3xl flex flex-col gap-4">
       <h1 className="text-2xl font-bold tracking-tight">Edit event</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <Editor params={params} />

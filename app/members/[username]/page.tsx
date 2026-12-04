@@ -28,7 +28,7 @@ function linkTarget(url: string): string {
 
 export default function MemberPage({ params }: Props) {
   return (
-    <main>
+    <main className="mx-auto w-full max-w-3xl">
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <Member params={params} />
       </Suspense>
