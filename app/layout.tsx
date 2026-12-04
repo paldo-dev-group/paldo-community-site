@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description: "Tech events shared by the Paldo developer community in the Philippines.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children, drawer }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
@@ -25,6 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SiteHeader />
         <div id="main" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 md:px-16">{children}</div>
         <SiteFooter />
+        {drawer}
       </body>
     </html>
   );

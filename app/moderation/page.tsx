@@ -162,7 +162,7 @@ function ManageRow({ e }: { e: EventRow }) {
   return (
     <article className="rounded-lg border p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={`/events/${e.slug}`} className="font-semibold hover:underline">{e.title}</Link>
+        <a href={`/events/${e.slug}`} className="font-semibold hover:underline">{e.title}</a>
         <Badge variant={e.status === "published" ? "default" : "outline"}>{STATUS_LABEL[e.status]}</Badge>
       </div>
       {e.coverPath && (

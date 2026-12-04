@@ -111,7 +111,7 @@ async function Member({ params }: Props) {
           <h2 id="going" className="text-lg font-semibold">Going to</h2>
           <ul className="flex flex-col gap-1">
             {going.map((e) => (
-              <li key={e.id}><Link href={`/events/${e.slug}`} className="hover:underline">{e.title}</Link> <span className="text-sm text-muted-foreground">· {shortDate(e.startsAt, e.timezone)}</span></li>
+              <li key={e.id}><a href={`/events/${e.slug}`} className="hover:underline">{e.title}</a> <span className="text-sm text-muted-foreground">· {shortDate(e.startsAt, e.timezone)}</span></li>
             ))}
           </ul>
         </section>
@@ -123,7 +123,7 @@ async function Member({ params }: Props) {
           <ul className="flex flex-col gap-2">
             {recaps.map((r) => (
               <li key={r.id}>
-                <Link href={`/events/${r.slug}#recaps`} className="hover:underline">{r.title}</Link>
+                <a href={`/events/${r.slug}#recaps`} className="hover:underline">{r.title}</a>
                 {r.bodyMd && <p className="line-clamp-2 break-words text-sm text-muted-foreground">{r.bodyMd}</p>}
               </li>
             ))}
@@ -136,7 +136,7 @@ async function Member({ params }: Props) {
           <h2 id="shared" className="text-lg font-semibold">Shared events</h2>
           <ul className="flex flex-col gap-1">
             {shared.map((e) => (
-              <li key={e.id}><Link href={`/events/${e.slug}`} className="hover:underline">{e.title}</Link> <span className="text-sm text-muted-foreground">· {shortDate(e.startsAt, e.timezone)}{e.status === "cancelled" ? " · cancelled" : ""}</span></li>
+              <li key={e.id}><a href={`/events/${e.slug}`} className="hover:underline">{e.title}</a> <span className="text-sm text-muted-foreground">· {shortDate(e.startsAt, e.timezone)}{e.status === "cancelled" ? " · cancelled" : ""}</span></li>
             ))}
           </ul>
         </section>

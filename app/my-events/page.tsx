@@ -58,7 +58,7 @@ async function MyEvents({ searchParams }: { searchParams: SP }) {
         <section aria-labelledby="cancelled-going" role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
           <h2 id="cancelled-going" className="font-semibold">Cancelled events you were going to</h2>
           <ul className="mt-1 list-disc pl-5">
-            {cancelledGoing.map((e) => <li key={e.id}><Link href={`/events/${e.slug}`} className="underline">{e.title}</Link> ({formatEventWhen(e.startsAt, null, e.timezone)})</li>)}
+            {cancelledGoing.map((e) => <li key={e.id}><a href={`/events/${e.slug}`} className="underline">{e.title}</a> ({formatEventWhen(e.startsAt, null, e.timezone)})</li>)}
           </ul>
         </section>
       )}
@@ -76,7 +76,7 @@ async function MyEvents({ searchParams }: { searchParams: SP }) {
                 <div className="w-full shrink-0 sm:w-40"><EventCover event={e} size="thumb" /></div>
                 <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Link href={`/events/${e.slug}`} className="font-semibold hover:underline">{e.title}</Link>
+                  <a href={`/events/${e.slug}`} className="font-semibold hover:underline">{e.title}</a>
                   <Badge variant={STATUS_TONE[e.status]}>{STATUS_LABEL[e.status]}</Badge>
                   {e.pendingRevision && <Badge variant="outline">Edit awaiting review</Badge>}
                 </div>

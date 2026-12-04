@@ -58,3 +58,8 @@ export function eventEnd(startsAt: Date, endsAt: Date | null): Date {
 export function isPast(startsAt: Date, endsAt: Date | null, now = new Date()): boolean {
   return eventEnd(startsAt, endsAt).getTime() <= now.getTime();
 }
+
+/** Attendance headline from the design: "27 members of this community are coming". */
+export function comingLabel(n: number): string {
+  return n === 1 ? "1 member of this community is coming" : `${n} members of this community are coming`;
+}

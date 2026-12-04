@@ -53,7 +53,7 @@ async function Queue({ searchParams }: { searchParams: SP }) {
                 <p>
                   {r.target.kind === "recap_photo" ? "Photo" : "Recap post"} by{" "}
                   <Link href={`/members/${r.target.authorUsername}`} className="underline">{r.target.authorName}</Link> on{" "}
-                  <Link href={`/events/${r.target.eventSlug}#recaps`} className="underline">{r.target.eventTitle}</Link>
+                  <a href={`/events/${r.target.eventSlug}#recaps`} className="underline">{r.target.eventTitle}</a>
                   {r.target.status !== "visible" && <> (currently {r.target.status})</>}
                 </p>
                 {r.target.bodyMd && <p className="whitespace-pre-line break-words">{r.target.bodyMd}</p>}
