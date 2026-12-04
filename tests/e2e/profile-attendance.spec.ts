@@ -83,23 +83,23 @@ test("Going / Not going: guests see a count, members see names; ended and cancel
   const ev = await insertPublishedEvent(userA.id, title);
 
   await a.goto(`/events/${ev.slug}`);
-  await expect(a.getByRole("heading", { name: "0 going · 0 not going" })).toBeVisible();
+  await expect(a.getByText("0 going · 0 not going")).toBeVisible();
   await a.getByRole("button", { name: "Going", exact: true }).click();
-  await expect(a.getByRole("heading", { name: "1 going · 0 not going" })).toBeVisible();
+  await expect(a.getByText("1 going · 0 not going")).toBeVisible();
   await expect(a.getByRole("button", { name: "Going", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   await b.goto(`/events/${ev.slug}`);
   await expect(b.getByRole("link", { name: userA.displayName })).toBeVisible(); // members see who is going
   await b.getByRole("button", { name: "Not going", exact: true }).click();
-  await expect(b.getByRole("heading", { name: "1 going · 1 not going" })).toBeVisible();
+  await expect(b.getByText("1 going · 1 not going")).toBeVisible();
   await b.getByRole("button", { name: "Going", exact: true }).click();
-  await expect(b.getByRole("heading", { name: "2 going · 0 not going" })).toBeVisible();
+  await expect(b.getByText("2 going · 0 not going")).toBeVisible();
   await b.getByRole("button", { name: "Clear my answer" }).click();
-  await expect(b.getByRole("heading", { name: "1 going · 0 not going" })).toBeVisible();
+  await expect(b.getByText("1 going · 0 not going")).toBeVisible();
 
   // Guest: count only, no names
   await guest.goto(`/events/${ev.slug}`);
-  await expect(guest.getByRole("heading", { name: "1 going" })).toBeVisible();
+  await expect(guest.getByRole("heading", { name: "1 member of this community is coming" })).toBeVisible();
   await expect(guest.getByText(userA.displayName)).toHaveCount(0);
   await expect(guest.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
 
@@ -113,7 +113,7 @@ test("Going / Not going: guests see a count, members see names; ended and cancel
   const ev2 = await insertPublishedEvent(userB.id, `${title} two`);
   await a.goto(`/events/${ev2.slug}`);
   await a.getByRole("button", { name: "Going", exact: true }).click();
-  await expect(a.getByRole("heading", { name: "1 going · 0 not going" })).toBeVisible();
+  await expect(a.getByText("1 going · 0 not going")).toBeVisible();
   await sql`update events set status = 'cancelled', cancelled_at = now() where id = ${ev2.id}`;
   await a.goto("/my-events");
   await expect(a.getByText("Cancelled events you were going to")).toBeVisible();

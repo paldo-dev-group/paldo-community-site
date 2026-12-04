@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 import { setAttendance } from "@/lib/attendance/service";
 import { requireProfile } from "@/lib/auth/session";
@@ -20,5 +20,5 @@ export async function setAttendanceAction(fd: FormData): Promise<void> {
   const r = await setAttendance(profile, eventId, answer === "clear" ? null : answer);
   revalidatePath(`/events/${slug}`);
   revalidatePath("/my-events");
-  if (!r.ok) redirect(`/events/${slug}?msg=error:${r.error === "not_found" ? "not_found" : r.error === "rate_limited" ? "rate_limited" : "not_open"}`);
+  if (!r.ok) redirect(`/events/${slug}?msg=error:${r.error === "not_found" ? "not_found" : r.error === "rate_limited" ? "rate_limited" : "not_open"}`, RedirectType.replace);
 }

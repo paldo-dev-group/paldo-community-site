@@ -185,7 +185,7 @@ describe("parseEventInput", () => {
 });
 
 import { utcToZonedLocal } from "@/lib/events/time";
-import { eventEnd, formatEventWhen, hostnameOf, isPast } from "@/lib/events/present";
+import { comingLabel, eventEnd, formatEventWhen, hostnameOf, isPast } from "@/lib/events/present";
 
 describe("utcToZonedLocal", () => {
   it("round-trips with zonedLocalToUtc", () => {
@@ -234,5 +234,13 @@ describe("cleanText hidden characters", () => {
 
   it("keeps normal text, including Arabic and Hebrew letters and emoji", () => {
     expect(cleanText("مرحبا שלום Paldo 🎉")).toBe("مرحبا שלום Paldo 🎉");
+  });
+});
+
+describe("comingLabel", () => {
+  it("uses singular and plural forms", () => {
+    expect(comingLabel(0)).toBe("0 members of this community are coming");
+    expect(comingLabel(1)).toBe("1 member of this community is coming");
+    expect(comingLabel(27)).toBe("27 members of this community are coming");
   });
 });
