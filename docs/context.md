@@ -35,6 +35,14 @@ Full plan: [`product-plan.md`](./product-plan.md) (v1.2, proposed).
 - **Plan:** v1.2. D1 (scope) and D2 (authorization model) approved; other decisions pending (plan §17).
 - **Next step:** founder approves the Slice 1 implementation plan; Phase 0 discovery (non-code) runs in parallel.
 
+## UI redesign from Figma (started 2026-12-04, branch `feature/ui-redesign-theme`, NOT committed)
+
+- Source: Figma file "Portfolio", canvas "Paldo Dev Community Site" (node 915:246). Design note: `docs/superpowers/specs/2026-12-04-ui-redesign-slice-1-design.md`; plan: `docs/superpowers/plans/2026-12-04-ui-redesign-slice-1.md`.
+- **Slice 1 built (approved 2026-12-04):** one dark theme in `app/globals.css` (founder palette: `#101225`, `#6366F1`, `#FBBF24`, `#A5B4FC`, `#F8FAFC`; filled buttons use `#4F46E5` for AA contrast), fonts Roboto/Righteous/Poppins via `next/font`, 1440px container, new header (PDG logo, + Event, user menu in `components/site/user-menu.tsx`), footer, horizontal event card, landing page = "Upcoming Events" two-column grid (hero removed, "Share an event" is now "+ Event" in the header).
+- Checks: typecheck, lint, 324 unit tests, build pass; new `tests/e2e/landing.spec.ts` (red on old code, green now); all other e2e specs pass except 2 in `recaps.spec.ts` (photo upload: "Your recap is posted." never appears), which fail the same way on untouched `staging`, so they are pre-existing and unrelated.
+- E2E note: port 3000 may be taken by another project's dev server; Playwright reuses whatever is there. Use a different port (config override) if so.
+- **Backlog (one slice each, each needs approval):** Events list/detail, My events + moderation + share form, profile/settings (these pages only inherit the new colors and shared components so far); "Luma / Toggle Menu" source-filter pills (new behavior, undecided); Dashboard and Paldo Gang pages from the design (new features).
+
 ## Slices
 
 1. **Share & announce** — Google/GitHub sign-in, share form, moderation + edit re-review, public pages, share queue.

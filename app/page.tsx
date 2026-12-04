@@ -7,19 +7,9 @@ import { listPublicEvents } from "@/lib/events/queries";
 
 export default function Home() {
   return (
-    <main className="flex flex-col gap-6">
-      <section>
-        <h1 className="text-2xl font-bold tracking-tight">Tech events from the Paldo community</h1>
-        <p className="mt-2 text-muted-foreground">
-          Found a talk, meetup or workshop? Share the link so everyone knows about it.
-        </p>
-        <div className="mt-4 flex gap-2">
-          <Link href="/share" className={buttonVariants()}>Share an event</Link>
-          <Link href="/events" className={buttonVariants({ variant: "outline" })}>Browse all</Link>
-        </div>
-      </section>
+    <main>
       <section aria-labelledby="upcoming">
-        <h2 id="upcoming" className="mb-3 text-lg font-semibold">Coming up</h2>
+        <h1 id="upcoming" className="mb-4 text-2xl font-semibold tracking-tight">Upcoming Events</h1>
         <Suspense fallback={<p className="text-sm text-muted-foreground">Loading events…</p>}>
           <Upcoming />
         </Suspense>
@@ -34,5 +24,12 @@ async function Upcoming() {
   if (events.length === 0) {
     return <EmptyState title="No upcoming events yet">Be the first to share one.</EmptyState>;
   }
-  return <ul className="flex flex-col gap-3">{events.map((e) => <EventCard key={e.id} event={e} />)}</ul>;
+  return (
+    <>
+      <ul className="grid gap-4 md:grid-cols-2">{events.map((e) => <EventCard key={e.id} event={e} headingLevel={2} />)}</ul>
+      <div className="mt-6">
+        <Link href="/events" className={buttonVariants({ variant: "outline" })}>Browse all events</Link>
+      </div>
+    </>
+  );
 }

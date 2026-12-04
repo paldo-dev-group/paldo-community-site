@@ -13,7 +13,7 @@ type SP = Promise<{ [k: string]: string | string[] | undefined }>;
 
 export default function AccountPage({ searchParams }: { searchParams: SP }) {
   return (
-    <main className="flex max-w-prose flex-col gap-6">
+    <main className="flex mx-auto w-full max-w-3xl *:max-w-prose flex-col gap-6">
       <h1 className="text-2xl font-bold tracking-tight">Your account</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <Delete searchParams={searchParams} />

@@ -19,7 +19,7 @@ type SP = Promise<{ [k: string]: string | string[] | undefined }>;
 
 export default function ProfileSettingsPage({ searchParams }: { searchParams: SP }) {
   return (
-    <main className="flex flex-col gap-8">
+    <main className="mx-auto w-full max-w-3xl flex flex-col gap-8">
       <h1 className="text-2xl font-bold tracking-tight">Edit profile</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <Settings searchParams={searchParams} />

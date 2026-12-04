@@ -14,7 +14,7 @@ type SP = Promise<{ [k: string]: string | string[] | undefined }>;
 
 export default function ReportsPage({ searchParams }: { searchParams: SP }) {
   return (
-    <main className="flex flex-col gap-6">
+    <main className="mx-auto w-full max-w-3xl flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold tracking-tight">Reports</h1>
         <Link href="/moderation" className="text-sm underline">Back to review queue</Link>

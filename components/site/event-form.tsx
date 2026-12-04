@@ -76,7 +76,7 @@ export function EventForm({
 
       <Field id="timezone" label="Timezone" hint="The times above are in this timezone." error={err("timezone")}>
         <select id="timezone" name="timezone" defaultValue={v.timezone || "Asia/Manila"}
-          className="h-8 rounded-lg border bg-background px-2 text-sm" aria-describedby="timezone-hint">
+          className="h-10 rounded-lg border bg-background px-2 text-sm" aria-describedby="timezone-hint">
           {(TIMEZONES.includes(v.timezone) || !v.timezone ? TIMEZONES : [v.timezone, ...TIMEZONES]).map((tz) => (
             <option key={tz} value={tz}>{tz}</option>
           ))}
@@ -86,7 +86,7 @@ export function EventForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="format" label="Format (optional)" error={err("format")}>
           <select id="format" name="format" defaultValue={v.format}
-            className="h-8 rounded-lg border bg-background px-2 text-sm">
+            className="h-10 rounded-lg border bg-background px-2 text-sm">
             <option value="">Not specified</option>
             <option value="online">Online</option>
             <option value="in_person">In person</option>

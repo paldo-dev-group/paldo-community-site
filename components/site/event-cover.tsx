@@ -4,12 +4,14 @@ import type { EventRow } from "@/lib/events/service";
 type Cover = Pick<EventRow, "title" | "url" | "coverPath" | "coverThumbPath" | "coverOrigin">;
 
 /** The event's cover, or a neutral placeholder (never a broken image). `size` picks the thumb or the large file. */
-export function EventCover({ event, size, className = "", decorative = false }: { event: Cover; size: "thumb" | "large"; className?: string; decorative?: boolean }) {
+export function EventCover({ event, size, className = "", decorative = false, fill = false }: { event: Cover; size: "thumb" | "large"; className?: string; decorative?: boolean; fill?: boolean }) {
   const cover = coverView(event);
-  const box = `aspect-[1200/630] w-full overflow-hidden rounded-md bg-muted ${className}`;
+  // `fill` stretches to the parent's height (horizontal event card) instead of keeping the 1200/630 shape.
+  const shape = fill ? "h-full min-h-32 w-full" : "aspect-[1200/630] w-full";
+  const box = `${shape} overflow-hidden ${fill ? "sm:rounded-l-[5px] bg-foreground" : "rounded-md bg-muted"} ${className}`;
   if (!cover) {
     return (
-      <div aria-hidden="true" className={`${box} flex items-center justify-center text-4xl font-bold text-muted-foreground`}>
+      <div aria-hidden="true" className={`${box} flex items-center justify-center text-4xl font-bold ${fill ? "text-background/60" : "text-muted-foreground"}`}>
         {Array.from(event.title.trim())[0]?.toUpperCase() ?? "•"}
       </div>
     );
