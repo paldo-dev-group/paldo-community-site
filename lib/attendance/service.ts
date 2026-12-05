@@ -1,6 +1,6 @@
 import { checkRateLimit } from "@/lib/rate-limit";
 import { lockActiveProfile } from "@/lib/accounts/lock";
-import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import type { Profile } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
 import { eventAttendance, events, profiles } from "@/lib/db/schema";
@@ -79,6 +79,45 @@ export async function getMyAttendance(eventId: string, profileId: string): Promi
   const [r] = await db.select({ status: eventAttendance.status }).from(eventAttendance)
     .where(and(eq(eventAttendance.eventId, eventId), eq(eventAttendance.profileId, profileId))).limit(1);
   return r?.status ?? null;
+}
+
+export type AvatarPerson = { displayName: string; avatarPath: string | null; oauthAvatarUrl: string | null };
+export type EventSocial = { going: number; mine: AttendanceStatus | null; avatars: AvatarPerson[] };
+
+/**
+ * What each card in an event list needs, for many events in three queries (not one set per card): the going count,
+ * the viewer's own answer, and the first few going members' pictures. Guests (viewerId null) get the count only:
+ * no avatars, no answer. Active members only; every requested event has an entry.
+ */
+export async function listEventSocial(eventIds: string[], viewerId: string | null, maxAvatars = 5): Promise<Map<string, EventSocial>> {
+  const out = new Map<string, EventSocial>(eventIds.map((id) => [id, { going: 0, mine: null, avatars: [] }]));
+  if (eventIds.length === 0) return out;
+  const goingActive = and(inArray(eventAttendance.eventId, eventIds), eq(eventAttendance.status, "going"), eq(profiles.accountStatus, "active"));
+
+  const counts = await db
+    .select({ eventId: eventAttendance.eventId, n: sql<number>`count(*)::int` })
+    .from(eventAttendance).innerJoin(profiles, eq(eventAttendance.profileId, profiles.id))
+    .where(goingActive).groupBy(eventAttendance.eventId);
+  for (const c of counts) out.get(c.eventId)!.going = c.n;
+  if (!viewerId) return out;
+
+  const mine = await db
+    .select({ eventId: eventAttendance.eventId, status: eventAttendance.status })
+    .from(eventAttendance)
+    .where(and(inArray(eventAttendance.eventId, eventIds), eq(eventAttendance.profileId, viewerId)));
+  for (const m of mine) out.get(m.eventId)!.mine = m.status;
+
+  const ranked = db
+    .select({
+      eventId: eventAttendance.eventId, displayName: profiles.displayName, avatarPath: profiles.avatarPath,
+      oauthAvatarUrl: profiles.oauthAvatarUrl,
+      rn: sql<number>`row_number() over (partition by ${eventAttendance.eventId} order by ${eventAttendance.updatedAt} asc, ${eventAttendance.profileId})`.as("rn"),
+    })
+    .from(eventAttendance).innerJoin(profiles, eq(eventAttendance.profileId, profiles.id))
+    .where(goingActive).as("ranked");
+  const rows = await db.select().from(ranked).where(lte(ranked.rn, maxAvatars)).orderBy(asc(ranked.eventId), asc(ranked.rn));
+  for (const r of rows) out.get(r.eventId)!.avatars.push({ displayName: r.displayName, avatarPath: r.avatarPath, oauthAvatarUrl: r.oauthAvatarUrl });
+  return out;
 }
 
 /** Cancelled events the member had marked Going (recent ones), for the notice on "My events". */

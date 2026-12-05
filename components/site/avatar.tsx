@@ -15,7 +15,7 @@ export function Avatar({ person, size = 40, large = false, square = false, fluid
   const style = fluid ? { width: "100%", height: "100%" } : { width: size, height: size };
   if (!src) {
     return (
-      <span aria-hidden="true" style={style} className={`inline-flex shrink-0 items-center justify-center ${shape} bg-muted ${square ? "text-4xl" : "text-xs"} font-semibold text-muted-foreground`}>
+      <span aria-hidden="true" style={style} className={`inline-flex shrink-0 items-center justify-center ${shape} bg-muted ${square ? "text-4xl" : size < 32 ? "text-[9px]" : "text-xs"} font-semibold text-muted-foreground`}>
         {initials(person.displayName)}
       </span>
     );

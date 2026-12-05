@@ -1,36 +1,94 @@
 import Link from "next/link";
+import { Link2, MapPin, Video } from "lucide-react";
+import { Avatar } from "@/components/site/avatar";
 import { EventCover } from "@/components/site/event-cover";
 import { Badge } from "@/components/ui/badge";
-import { FORMAT_LABEL, formatEventWhen, hostnameOf } from "@/lib/events/present";
+import { Button } from "@/components/ui/button";
+import type { EventSocial } from "@/lib/attendance/service";
+import { hostnameOf, isPast } from "@/lib/events/present";
 import type { PublicEvent } from "@/lib/events/queries";
+import { formatClock } from "@/lib/events/timeline";
+import { setAttendanceAction } from "@/app/events/[slug]/actions";
 
-/** `headingLevel` follows the page: 3 under an h2 section, 2 directly under the page h1 (home and events list). */
-export function EventCard({ event, headingLevel = 3 }: { event: PublicEvent; headingLevel?: 2 | 3 }) {
+const none: EventSocial = { going: 0, mine: null, avatars: [] };
+
+/**
+ * One event in the list (Luma-style): time, title, where, who is going, and your answer.
+ * The title is the link, stretched over the whole card so a click anywhere opens the details drawer; the Going and
+ * Not going buttons sit above that link. Guests get the going count only (no buttons, no names).
+ * Render under an h2 day marker (the title is an h3).
+ */
+export function EventCard({ event, social = none, signedIn = false }: { event: PublicEvent; social?: EventSocial; signedIn?: boolean }) {
   const cancelled = event.status === "cancelled";
-  const Heading = headingLevel === 2 ? "h2" : "h3";
+  const open = event.status === "published" && !isPast(event.startsAt, event.endsAt);
+  const host = hostnameOf(event.url);
+  const place = event.location || (event.format === "online" ? "Online" : "");
+  const PlaceIcon = event.format === "online" ? Video : MapPin;
   return (
-    <li>
-      <Link
-        href={`/events/${event.slug}`}
-        className="flex h-full flex-col overflow-hidden rounded-md border border-foreground/90 bg-background transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:flex-row"
-      >
+    <li className="relative flex gap-4 rounded-xl border border-soft/25 bg-card p-4 transition-colors hover:bg-muted/60 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <p className="text-sm text-muted-foreground">
+          {formatClock(event.startsAt, event.timezone)} <span className="text-xs">{event.timezone}</span>
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className={`text-xl font-semibold leading-snug text-highlight ${cancelled ? "line-through" : ""}`}>
+            <Link href={`/events/${event.slug}`} className="line-clamp-2 outline-none after:absolute after:inset-0 after:rounded-xl">{event.title}</Link>
+          </h3>
+          {cancelled && <Badge variant="destructive">Cancelled</Badge>}
+          {event.isPaldoOrganized && <Badge>Paldo</Badge>}
+        </div>
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Link2 aria-hidden="true" className="size-4 shrink-0" />
+          <span className="truncate">{host}{event.sharedBy ? ` · shared by ${event.sharedBy.displayName}` : ""}</span>
+        </p>
+        {place && (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <PlaceIcon aria-hidden="true" className="size-4 shrink-0" />
+            <span className="truncate">{place}</span>
+          </p>
+        )}
+        <AnswerRow event={event} social={social} signedIn={signedIn} open={open} />
+      </div>
+      <div className="w-24 shrink-0 self-start sm:w-[120px]">
         {/* The link already names the event, so the picture is decorative here. */}
-        <div className="sm:w-[31%] sm:shrink-0">
-          <EventCover event={event} size="thumb" decorative fill />
-        </div>
-        <div className="min-w-0 flex-1 p-3 sm:p-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <Heading className={`line-clamp-2 text-xl font-medium text-highlight ${cancelled ? "line-through" : ""}`}>{event.title}</Heading>
-            {cancelled && <Badge variant="destructive">Cancelled</Badge>}
-            {event.format && <Badge variant="secondary">{FORMAT_LABEL[event.format]}</Badge>}
-            {event.isPaldoOrganized && <Badge>Paldo</Badge>}
-          </div>
-          <p className="mt-1 text-sm">{formatEventWhen(event.startsAt, event.endsAt, event.timezone)}</p>
-          <p className="mt-1 text-sm">{[event.location, hostnameOf(event.url)].filter(Boolean).join(" · ")}</p>
-          {event.sharedBy && <p className="mt-1 text-sm">shared by {event.sharedBy.displayName}</p>}
-        </div>
-      </Link>
+        <EventCover event={event} size="thumb" decorative square />
+      </div>
     </li>
+  );
+}
+
+const statusStyle = { going: "bg-emerald-700 text-white", not_going: "bg-muted text-foreground" } as const;
+
+function AnswerRow({ event, social, signedIn, open }: { event: PublicEvent; social: EventSocial; signedIn: boolean; open: boolean }) {
+  const { going, mine, avatars } = social;
+  const more = going - avatars.length;
+  return (
+    <div className="pointer-events-none relative z-10 mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+      {signedIn && mine && (
+        <span className={`pointer-events-auto rounded-md px-2 py-0.5 text-xs font-semibold ${statusStyle[mine]}`}>
+          <span className="sr-only">Your answer: </span><span>{mine === "going" ? "Going" : "Not going"}</span>
+        </span>
+      )}
+      {signedIn && !mine && open && (
+        <form action={setAttendanceAction} className="pointer-events-auto flex gap-2">
+          <input type="hidden" name="eventId" value={event.id} />
+          <input type="hidden" name="slug" value={event.slug} />
+          <Button type="submit" name="answer" value="going" variant="outline" size="sm" aria-label={`Going to ${event.title}`}>Going</Button>
+          <Button type="submit" name="answer" value="not_going" variant="outline" size="sm" aria-label={`Not going to ${event.title}`}>Not going</Button>
+        </form>
+      )}
+      {going > 0 && (signedIn ? (
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="flex -space-x-2">
+            {avatars.map((p, i) => <span key={i} className="rounded-full ring-2 ring-card"><Avatar person={p} size={24} /></span>)}
+          </span>
+          {more > 0 && <span aria-hidden="true" className="rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">+{more}</span>}
+          <span className="sr-only">{going} going</span>
+        </span>
+      ) : (
+        <span className="text-xs text-muted-foreground">{going} going</span>
+      ))}
+    </div>
   );
 }
 
