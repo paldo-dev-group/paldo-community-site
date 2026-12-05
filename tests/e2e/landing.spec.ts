@@ -24,7 +24,8 @@ test("an upcoming event shows as a card with its title, place and sharer", async
   await sql`update events set starts_at = now() + interval '1 minute', show_attribution = true where id = ${ev.id}`;
   const page = await ctx.newPage();
   await page.goto("/");
-  const card = page.getByRole("link", { name: new RegExp(title) });
+  // The title is the link (stretched over the card); the card around it holds the sharer.
+  const card = page.locator("ul > li").filter({ has: page.getByRole("link", { name: new RegExp(title) }) });
   await expect(card).toBeVisible({ timeout: 60_000 });
   await expect(card).toContainText(/shared by/i);
   await ctx.close();

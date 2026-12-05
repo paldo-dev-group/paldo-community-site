@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { EmptyState, EventCard } from "@/components/site/event-card";
+import { EmptyState } from "@/components/site/event-card";
+import { EventTimeline } from "@/components/site/event-timeline";
 import { buttonVariants } from "@/components/ui/button";
+import { listEventSocial } from "@/lib/attendance/service";
+import { getCurrentProfile } from "@/lib/auth/session";
 import { listPublicEvents } from "@/lib/events/queries";
 
 export default function Home() {
@@ -20,14 +23,14 @@ export default function Home() {
 
 async function Upcoming() {
   await connection();
-  const events = await listPublicEvents({ when: "upcoming", limit: 6 });
+  const [events, viewer] = await Promise.all([listPublicEvents({ when: "upcoming", limit: 6 }), getCurrentProfile()]);
   if (events.length === 0) {
     return <EmptyState title="No upcoming events yet">Be the first to share one.</EmptyState>;
   }
   return (
     <>
-      <ul className="grid gap-4 md:grid-cols-2">{events.map((e) => <EventCard key={e.id} event={e} headingLevel={2} />)}</ul>
-      <div className="mt-6">
+      <EventTimeline events={events} social={await listEventSocial(events.map((e) => e.id), viewer?.id ?? null)} signedIn={Boolean(viewer)} />
+      <div className="mx-auto mt-2 w-full max-w-4xl">
         <Link href="/events" className={buttonVariants({ variant: "outline" })}>Browse all events</Link>
       </div>
     </>
