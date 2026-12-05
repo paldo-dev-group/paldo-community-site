@@ -104,3 +104,21 @@ test("your own profile opened from settings shows Edit profile", async ({ browse
   await expect(drawer.getByRole("link", { name: "Edit profile" })).toHaveAttribute("href", "/settings/profile");
   await ctx.close();
 });
+
+test("every social link shows its own brand icon, LinkedIn included (no generic link icon)", async ({ browser }) => {
+  const other = await signInAs(await browser.newContext(), "member");
+  await sql`insert into profile_social_links (profile_id, platform, url, sort_order) values
+    (${other.id}, 'linkedin', 'https://www.linkedin.com/in/e2e-someone', 0),
+    (${other.id}, 'github', 'https://github.com/e2e-someone', 1),
+    (${other.id}, 'website', 'https://example.dev', 2)`;
+  const ctx = await browser.newContext();
+  await signInAs(ctx, "member");
+  const page = await ctx.newPage();
+  await page.goto(`/members/${other.username}`);
+  const links = page.getByRole("list", { name: /connect/i }).or(page.locator("section", { hasText: "Let's connect" }));
+  await expect(links.getByRole("link", { name: /LinkedIn/ }).locator('svg[data-platform="linkedin"]')).toBeVisible({ timeout: 60_000 });
+  await expect(links.getByRole("link", { name: /GitHub/ }).locator('svg[data-platform="github"]')).toBeVisible();
+  // Websites have no brand: they keep the generic link icon.
+  await expect(links.getByRole("link", { name: /Website/ }).locator("svg[data-platform]")).toHaveCount(0);
+  await ctx.close();
+});
