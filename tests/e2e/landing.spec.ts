@@ -6,13 +6,48 @@ const PREFIX = "E2E Landing";
 // The shared connection is left open on purpose: all specs in a worker share it.
 test.afterAll(async () => { await cleanup(PREFIX); });
 
-test("landing page follows the design: Upcoming Events heading, no hero, header and footer", async ({ page }) => {
+test("guests get a landing page: hero, next events, how it works, and a way to meet the Paldo Gang", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Upcoming Events" })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole("heading", { name: "Tech events from the Paldo community" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Tech events in the Philippines, shared by the community." })).toBeVisible({ timeout: 60_000 });
+  const main = page.locator("main");
+  await expect(main.getByRole("link", { name: "Browse events" })).toHaveAttribute("href", "/events");
+  await expect(main.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
+  await expect(main.getByRole("heading", { level: 2, name: "Coming up" })).toBeVisible();
+  await expect(main.getByRole("heading", { level: 2, name: "How it works" })).toBeVisible();
+  await expect(main.getByRole("list", { name: "Steps" }).getByRole("listitem")).toHaveCount(3);
+  await expect(main.getByRole("link", { name: "Meet the Paldo Gang" })).toHaveAttribute("href", "/members");
+  await expect(page.getByRole("heading", { level: 1, name: "Upcoming Events" })).toHaveCount(0);
+  // header and footer stay
   await expect(page.getByRole("link", { name: "PDG, Paldo Developers Group home" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Privacy notice" })).toBeVisible();
+});
+
+test("the landing page shows at most the next three events, and none of them has answer buttons for a guest", async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const me = await signInAs(ctx, "member");
+  for (let i = 0; i < 4; i++) {
+    const ev = await insertPublishedEvent(me.id, `${PREFIX} next ${i} ${Math.random().toString(36).slice(2, 5)}`);
+    await sql`update events set starts_at = now() + ${i + 1} * interval '1 minute' where id = ${ev.id}`;
+  }
+  const guest = await browser.newPage();
+  await guest.goto("/");
+  const section = guest.locator("section", { has: guest.getByRole("heading", { level: 2, name: "Coming up" }) });
+  await expect(section.locator("ul > li").first()).toBeVisible({ timeout: 60_000 });
+  expect(await section.locator("ul > li").count()).toBeLessThanOrEqual(3);
+  await expect(section.getByRole("button")).toHaveCount(0);
+  await expect(section.getByRole("link", { name: "See all events" })).toHaveAttribute("href", "/events");
+  await guest.close(); await ctx.close();
+});
+
+test("signed-in members skip the hero and go straight to Upcoming Events", async ({ browser }) => {
+  const ctx = await browser.newContext();
+  await signInAs(ctx, "member");
+  const page = await ctx.newPage();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Upcoming Events" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: "Tech events in the Philippines, shared by the community." })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "How it works" })).toHaveCount(0);
+  await ctx.close();
 });
 
 test("an upcoming event shows as a card with its title, place and sharer", async ({ browser }) => {
