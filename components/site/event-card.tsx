@@ -16,9 +16,10 @@ const none: EventSocial = { going: 0, mine: null, avatars: [] };
  * One event in the list (Luma-style): time, title, where, who is going, and your answer.
  * The title is the link, stretched over the whole card so a click anywhere opens the details drawer; the Going and
  * Not going buttons sit above that link. Guests get the going count only (no buttons, no names).
- * Render under an h2 day marker (the title is an h3).
+ * Render under a day marker: the title is an h3 (h4 when the list sits under a section heading).
  */
-export function EventCard({ event, social = none, signedIn = false }: { event: PublicEvent; social?: EventSocial; signedIn?: boolean }) {
+export function EventCard({ event, social = none, signedIn = false, headingLevel = 3 }: { event: PublicEvent; social?: EventSocial; signedIn?: boolean; headingLevel?: 3 | 4 }) {
+  const Heading = headingLevel === 4 ? "h4" : "h3";
   const cancelled = event.status === "cancelled";
   const open = event.status === "published" && !isPast(event.startsAt, event.endsAt);
   const host = hostnameOf(event.url);
@@ -31,9 +32,9 @@ export function EventCard({ event, social = none, signedIn = false }: { event: P
           {formatClock(event.startsAt, event.timezone)} <span className="text-xs">{event.timezone}</span>
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className={`text-xl font-semibold leading-snug text-highlight ${cancelled ? "line-through" : ""}`}>
+          <Heading className={`text-xl font-semibold leading-snug text-highlight ${cancelled ? "line-through" : ""}`}>
             <Link href={`/events/${event.slug}`} className="line-clamp-2 outline-none after:absolute after:inset-0 after:rounded-xl">{event.title}</Link>
-          </h3>
+          </Heading>
           {cancelled && <Badge variant="destructive">Cancelled</Badge>}
           {event.isPaldoOrganized && <Badge>Paldo</Badge>}
         </div>
