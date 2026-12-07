@@ -1,5 +1,5 @@
 // Turns submitted FormData into the raw shape parseEventInput validates.
-export const EVENT_FIELDS = ["url", "title", "startsAt", "endsAt", "timezone", "format", "location", "note"] as const;
+export const EVENT_FIELDS = ["url", "title", "startsAt", "endsAt", "timezone", "format", "location", "organizer", "note"] as const;
 
 export type EventFormValues = Record<(typeof EVENT_FIELDS)[number], string> & {
   showAttribution: boolean;

@@ -24,6 +24,7 @@ const rawSchema = z.object({
   timezone: z.preprocess(blankToUndefined, z.string().optional()),
   format: z.preprocess(blankToUndefined, z.enum(EVENT_FORMATS).optional()),
   location: z.preprocess(blankToUndefined, z.string().optional()),
+  organizer: z.preprocess(blankToUndefined, z.string().optional()),
   note: z.preprocess(blankToUndefined, z.string().optional()),
   showAttribution: z.boolean().default(true),
   announceRequested: z.boolean().default(true),
@@ -38,6 +39,7 @@ export type ParsedEvent = {
   timezone: string;
   format: EventFormat | null;
   location: string | null;
+  organizer: string | null;
   note: string | null;
   showAttribution: boolean;
   announceRequested: boolean;
@@ -87,6 +89,9 @@ export function parseEventInput(
   const location = v.location ? cleanText(v.location) : null;
   if (location && location.length > 120) add("location", "Max 120 characters.");
 
+  const organizer = v.organizer ? cleanText(v.organizer) : null;
+  if (organizer && organizer.length > 80) add("organizer", "Max 80 characters.");
+
   const note = v.note ? cleanText(v.note, true) : null;
   if (note && note.length > 280) add("note", "Max 280 characters.");
 
@@ -103,6 +108,7 @@ export function parseEventInput(
       timezone,
       format: v.format ?? null,
       location: location || null,
+      organizer: organizer || null,
       note: note || null,
       showAttribution: v.showAttribution,
       announceRequested: v.announceRequested,

@@ -53,7 +53,7 @@ export class Fixture {
     return {
       url: u.url, canonicalUrl: u.canonicalUrl, title: `IT Event ${rand()}`,
       startsAt: new Date(Date.now() + 7 * 86_400_000), endsAt: null, timezone: "Asia/Manila",
-      format: null, location: null, note: null, showAttribution: true, announceRequested: true,
+      format: null, location: null, organizer: null, note: null, showAttribution: true, announceRequested: true,
       ...overrides,
     };
   }

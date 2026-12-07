@@ -1,0 +1,2 @@
+ALTER TABLE "events" ADD COLUMN "organizer" text;--> statement-breakpoint
+ALTER TABLE "events" ADD CONSTRAINT "events_organizer_len" CHECK ("events"."organizer" is null or char_length("events"."organizer") <= 80);

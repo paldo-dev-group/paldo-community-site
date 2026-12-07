@@ -100,6 +100,11 @@ export function EventForm({
         </Field>
       </div>
 
+      <Field id="organizer" label="Organizer (optional)" hint="Who is hosting the event, such as a community or company." error={err("organizer")}>
+        <Input id="organizer" name="organizer" defaultValue={v.organizer} maxLength={80}
+          aria-invalid={Boolean(err("organizer"))} aria-describedby={describe("organizer", true, Boolean(err("organizer")))} />
+      </Field>
+
       <Field id="note" label="Note (optional)" hint="Up to 280 characters. Plain text." error={err("note")}>
         <Textarea id="note" name="note" defaultValue={v.note} maxLength={280} rows={3}
           aria-invalid={Boolean(err("note"))} aria-describedby={describe("note", true, Boolean(err("note")))} />

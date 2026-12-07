@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, MapPin } from "lucide-react";
+import { CalendarDays, MapPin, UserRound } from "lucide-react";
 import { EventCover } from "@/components/site/event-cover";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -62,6 +62,12 @@ export function EventSummary({ event, viewer, headingLevel }: { event: EventPage
             <time dateTime={event.startsAt.toISOString()}>{formatEventWhen(event.startsAt, event.endsAt, event.timezone)}</time>
           </dd>
         </div>
+        {event.organizer && (
+          <div className="flex items-start gap-3">
+            <dt><UserRound aria-hidden="true" className="mt-0.5 size-6" /><span className="sr-only">Organizer</span></dt>
+            <dd className="font-medium">{event.organizer}</dd>
+          </div>
+        )}
         {event.location && (
           <div className="flex items-start gap-3">
             <dt><MapPin aria-hidden="true" className="mt-0.5 size-6" /><span className="sr-only">Where</span></dt>

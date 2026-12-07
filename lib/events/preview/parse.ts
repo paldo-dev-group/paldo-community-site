@@ -8,11 +8,12 @@ export type LinkPreview = {
   startsAt?: string; // "YYYY-MM-DDTHH:mm" in the requested timezone
   endsAt?: string;
   location?: string;
+  organizer?: string; // who hosts the event, from the page's structured data
   image?: string; // absolute https address of a cover image; fetched later by the server, never shown directly
 };
 
 const MAX_INPUT = 512 * 1024;
-const MAX = { title: 120, note: 280, location: 120 } as const;
+const MAX = { title: 120, note: 280, location: 120, organizer: 80 } as const;
 
 const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
@@ -108,16 +109,25 @@ function placeParts(loc: unknown): string[] {
 /** "Venue, street, city" kept within `max` characters: the venue always stays, later parts are dropped when they do not fit. */
 function locationText(loc: unknown, max: number): string | undefined {
   const parts: string[] = [];
+  const seen = new Set<string>();
   for (const raw of placeParts(loc)) {
     const part = tidy(raw, max);
     if (!part) continue;
-    // An address that already starts with the venue name (or repeats an earlier part) adds nothing.
-    if (parts.some((p) => part.toLowerCase() === p.toLowerCase())) continue;
-    if (parts.length === 1 && part.toLowerCase().startsWith(parts[0].toLowerCase())) {
-      parts[0] = part;
-      continue;
+    // Pages often repeat a place ("Caloocan, Philippines" then locality "Caloocan"): keep each comma-separated piece once.
+    // An address that starts with the venue name ("SM Aura" then "SM Aura Premier, 26th St") replaces it.
+    if (parts.length === 1 && part.toLowerCase().startsWith(parts[0].toLowerCase()) && part.length > parts[0].length) {
+      seen.delete(parts[0].toLowerCase());
+      parts.pop();
     }
-    parts.push(part);
+    const fresh: string[] = [];
+    for (const x of part.split(",").map((y) => y.trim())) {
+      if (x && !seen.has(x.toLowerCase())) {
+        seen.add(x.toLowerCase());
+        fresh.push(x);
+      }
+    }
+    if (fresh.length === 0) continue;
+    parts.push(fresh.join(", "));
   }
   if (parts.length === 0) return undefined;
   let out = parts[0].slice(0, max).trim();
@@ -127,6 +137,31 @@ function locationText(loc: unknown, max: number): string | undefined {
     out = next;
   }
   return out;
+}
+
+/** The host's name: a plain string, a Person/Organization with a name, or the first of a list. */
+function organizerName(org: unknown): string | undefined {
+  const name = organizerText(org);
+  return name && !/^\s*https?:/i.test(name) ? name : undefined; // a web address is not a name
+}
+
+function organizerText(org: unknown, depth = 0): string | undefined {
+  if (typeof org === "string") return org;
+  if (depth > 1) return undefined;
+  if (Array.isArray(org)) return organizerText(org[0], depth + 1);
+  if (org && typeof org === "object") return text((org as { name?: unknown }).name);
+  return undefined;
+}
+
+/** Sites that add their own name to every page title, which would otherwise end up in the event title. */
+const SITE_NAMES = new Set(["luma", "lu.ma", "eventbrite", "meetup", "facebook", "partiful", "eventbrite.com", "meetup.com"]);
+
+function withoutSiteName(title: string, siteName?: string): string {
+  const m = /^(.+?)\s+(?:·|\||[-–—])\s+([^·|\-–—]+)$/.exec(title);
+  if (!m) return title;
+  const suffix = m[2].trim().toLowerCase();
+  const known = SITE_NAMES.has(suffix) || (siteName !== undefined && suffix === siteName.trim().toLowerCase());
+  return known ? m[1].trim() : title;
 }
 
 const MAX_IMAGE_URL = 2000;
@@ -232,7 +267,8 @@ export function parsePreview(html: string, timezone: string, baseUrl?: string): 
   try {
     const { metas, title: titleText, ld } = scan(html);
 
-    const title = tidy(metas["og:title"] ?? metas["twitter:title"] ?? titleText, MAX.title);
+    const rawTitle = tidy(metas["og:title"] ?? metas["twitter:title"] ?? titleText, MAX.title * 2);
+    const title = rawTitle ? withoutSiteName(rawTitle, tidy(metas["og:site_name"], 40)).slice(0, MAX.title).trim() || undefined : undefined;
     const note = tidy(metas["og:description"] ?? metas["twitter:description"] ?? metas.description, MAX.note, true);
     if (title) preview.title = title;
     if (note) preview.note = note;
@@ -259,6 +295,8 @@ export function parsePreview(html: string, timezone: string, baseUrl?: string): 
       if (startsAt) preview.startsAt = startsAt;
       if (startsAt && endsAt) preview.endsAt = endsAt;
       if (location) preview.location = location;
+      const organizer = tidy(organizerName(ev.organizer), MAX.organizer);
+      if (organizer) preview.organizer = organizer;
       if (!preview.image) {
         for (const candidate of imageCandidates(ev.image)) {
           const image = coverUrl(candidate, baseUrl);

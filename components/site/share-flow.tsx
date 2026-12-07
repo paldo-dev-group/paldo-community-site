@@ -12,7 +12,7 @@ import type { EventFormValues } from "@/lib/events/form";
 const DEFAULT_TIMEZONE = "Asia/Manila";
 
 const EMPTY: EventFormValues = {
-  url: "", title: "", startsAt: "", endsAt: "", timezone: DEFAULT_TIMEZONE, format: "", location: "", note: "",
+  url: "", title: "", startsAt: "", endsAt: "", timezone: DEFAULT_TIMEZONE, format: "", location: "", organizer: "", note: "",
   showAttribution: true, announceRequested: true,
 };
 
@@ -58,7 +58,7 @@ export function ShareFlow({ inDrawer = false }: { inDrawer?: boolean }) {
             : "Details came from the link. Check them before submitting.",
           initial: {
             ...EMPTY, url: link.trim(), title: p.title ?? "", note: p.note ?? "",
-            startsAt: p.startsAt ?? "", endsAt: p.endsAt ?? "", location: p.location ?? "",
+            startsAt: p.startsAt ?? "", endsAt: p.endsAt ?? "", location: p.location ?? "", organizer: p.organizer ?? "",
           },
         });
         setTab("info");

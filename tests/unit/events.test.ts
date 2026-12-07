@@ -77,6 +77,13 @@ describe("event transitions", () => {
   });
 });
 
+describe("organizer input", () => {
+  it("is trimmed and cleaned of control characters", () => {
+    const r = parseEventInput({ url: "https://example.com/e", title: "T", startsAt: "2099-01-01T10:00", organizer: "  Notion \u202EPH\u200B  " }, { now: new Date("2026-01-01T00:00:00Z") });
+    expect(r.ok && r.data.organizer).toBe("Notion PH");
+  });
+});
+
 describe("changedMaterialFields", () => {
   const base = {
     url: "https://a.com/e", title: "T", startsAt: new Date("2026-12-05T10:00:00Z"),
@@ -85,6 +92,11 @@ describe("changedMaterialFields", () => {
 
   it("detects nothing when equal (dates compared by instant)", () => {
     expect(changedMaterialFields(base, { ...base, startsAt: new Date("2026-12-05T10:00:00Z") })).toEqual([]);
+  });
+
+  it("treats a changed organizer as a material change", () => {
+    expect(changedMaterialFields({ ...base, organizer: "A" }, { ...base, organizer: "B" })).toEqual(["organizer"]);
+    expect(changedMaterialFields({ ...base, organizer: null }, { ...base, organizer: undefined })).toEqual([]);
   });
 
   it("detects link, title, time, and location changes", () => {
@@ -147,8 +159,8 @@ describe("parseEventInput", () => {
   });
 
   it("treats blank optional fields as absent", () => {
-    const r = parseEventInput({ ...valid, endsAt: "", format: "", location: " ", note: "" }, { now });
-    expect(r.ok && r.data.location === null && r.data.note === null && r.data.format === null).toBe(true);
+    const r = parseEventInput({ ...valid, endsAt: "", format: "", location: " ", note: "", organizer: " " }, { now });
+    expect(r.ok && r.data.location === null && r.data.note === null && r.data.format === null && r.data.organizer === null).toBe(true);
   });
 
   it("rejects past starts for new shares but allows them for edits", () => {
@@ -171,6 +183,7 @@ describe("parseEventInput", () => {
     expect(parseEventInput({ ...valid, title: "x".repeat(121) }, { now }).ok).toBe(false);
     expect(parseEventInput({ ...valid, note: "x".repeat(281) }, { now }).ok).toBe(false);
     expect(parseEventInput({ ...valid, location: "x".repeat(121) }, { now }).ok).toBe(false);
+    expect(parseEventInput({ ...valid, organizer: "x".repeat(81) }, { now }).ok).toBe(false);
   });
 
   it("strips control and zero-width characters", () => {

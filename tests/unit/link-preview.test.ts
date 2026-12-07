@@ -89,6 +89,64 @@ describe("parsePreview", () => {
     });
   });
 
+  describe("repeated place names", () => {
+    const loc = (location: unknown) => {
+      const ld = JSON.stringify({ "@type": "Event", startDate: "2026-12-05T18:00:00Z", location });
+      return parsePreview(head(`<script type="application/ld+json">${ld}</script>`), TZ).location;
+    };
+    it("folds a venue into a longer address that starts with its name", () => {
+      expect(loc({ name: "SM Aura", address: "SM Aura Premier, 26th St" })).toBe("SM Aura Premier, 26th St");
+      expect(loc({ name: "Co-Space", address: "Co-Space, 123 Ayala Ave" })).toBe("Co-Space, 123 Ayala Ave");
+    });
+    it("drops a place that an earlier part already named", () => {
+      expect(loc({ name: "Caloocan, Philippines", address: { addressLocality: "Caloocan", addressRegion: "Metro Manila" } }))
+        .toBe("Caloocan, Philippines, Metro Manila");
+      expect(loc({ name: "Hub", address: "Makati, hub, MAKATI, Metro Manila" })).toBe("Hub, Makati, Metro Manila");
+    });
+  });
+
+  describe("site suffix on titles", () => {
+    const title = (t: string) => parsePreview(head(`<meta property="og:title" content="${t}">`), TZ).title;
+    it("strips a trailing site name after a middle dot, pipe or dash", () => {
+      expect(title("Sip &amp; Scale Dinner · Luma")).toBe("Sip & Scale Dinner");
+      expect(title("Café Notion Philippines | Luma")).toBe("Café Notion Philippines");
+      expect(title("Meet n8n - Eventbrite")).toBe("Meet n8n");
+    });
+    it("strips the page's own og:site_name, and clips the title after stripping", () => {
+      const t = (inner: string) => parsePreview(head(inner), TZ).title;
+      expect(t('<meta property="og:site_name" content="Dev Events"><meta property="og:title" content="Hack Night | Dev Events">')).toBe("Hack Night");
+      expect(t(`<meta property="og:title" content="${"a".repeat(130)} · Luma">`)).toBe("a".repeat(120));
+    });
+    it("keeps titles whose separator is part of the name", () => {
+      expect(title("Front-end Night")).toBe("Front-end Night");
+      expect(title("AI · Data Meetup")).toBe("AI · Data Meetup");
+      expect(title("Luma")).toBe("Luma");
+    });
+  });
+
+  describe("organizer", () => {
+    const org = (organizer: unknown) => {
+      const ld = JSON.stringify({ "@type": "Event", startDate: "2026-12-05T18:00:00Z", organizer });
+      return parsePreview(head(`<script type="application/ld+json">${ld}</script>`), TZ).organizer;
+    };
+    it("reads a named organization or person, or the first of a list", () => {
+      expect(org({ "@type": "Organization", name: "Notion Philippines" })).toBe("Notion Philippines");
+      expect(org([{ name: "n8n Community Events" }, { name: "Other" }])).toBe("n8n Community Events");
+      expect(org("Sip & Scale Makati")).toBe("Sip & Scale Makati");
+    });
+    it("does not offer a web address as a name", () => {
+      expect(org("https://lu.ma/notion-ph")).toBeUndefined();
+      expect(org({ name: "http://example.com/x" })).toBeUndefined();
+    });
+    it("cleans and caps it, and ignores odd shapes", () => {
+      expect(org({ name: "A".repeat(300) })?.length).toBe(80);
+      expect(org({ name: "\u202Eevil\u200B Org" })).toBe("evil Org");
+      expect(org({ name: 5 })).toBeUndefined();
+      expect(org(null)).toBeUndefined();
+      expect(org([])).toBeUndefined();
+    });
+  });
+
   it("never guesses a date that has no offset, or only a day", () => {
     for (const d of ["2026-12-05T18:00:00", "2026-12-05", "next friday"]) {
       const ld = JSON.stringify({ "@type": "Event", startDate: d });

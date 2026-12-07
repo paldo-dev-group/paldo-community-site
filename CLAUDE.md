@@ -60,4 +60,4 @@ Scripts: `pnpm typecheck`, `pnpm lint`, `pnpm test` (unit, offline), `pnpm test:
 
 - **Release flow (set 2026-11-30):** feature branch → PR into `staging` → test on the staging site (own Vercel project, staging Supabase) → one PR `staging` → `main` for production. New PRs target `staging`, never `main` directly. Apply migrations to the staging database before testing, and to production before merging into `main`.
 
-Branches, commits, pushes and PRs each need user approval. Never work directly on `main` or `staging`. Do not stack PRs on unmerged feature branches. Migrations so far: 0000 to 0009 (0009 adds `profiles.profession` and `listed_in_directory`; on dev and staging, not production). Production migrations and storage setup are a launch task needing approval.
+Branches, commits, pushes and PRs each need user approval. Never work directly on `main` or `staging`. Do not stack PRs on unmerged feature branches. Migrations so far: 0000 to 0010 (0009 adds `profiles.profession` and `listed_in_directory`, 0010 adds `events.organizer`; both on dev and staging, not production). Production migrations and storage setup are a launch task needing approval.

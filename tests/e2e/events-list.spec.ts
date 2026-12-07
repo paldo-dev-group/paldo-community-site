@@ -99,3 +99,14 @@ test("clicking the empty space beside the buttons still opens the card's drawer;
   await expect(page.getByRole("heading", { level: 2 }).filter({ hasText: /\w{3} \d{1,2}, ?\w+day/ }).first()).toBeAttached(); // "Dec 7, Monday"
   await ctx.close();
 });
+
+test("an event with an organizer shows who hosts it on the card and the event page", async ({ browser }) => {
+  const { title, id, slug } = await newEvent(await browser.newContext());
+  await sql`update events set organizer = ${"Notion Philippines"} where id = ${id}`;
+  const guest = await browser.newPage();
+  await guest.goto(`/events?q=${encodeURIComponent(title)}`);
+  await expect(card(guest, title).getByText("By Notion Philippines")).toBeVisible({ timeout: 60_000 });
+  await guest.goto(`/events/${slug}`);
+  await expect(guest.getByText("Notion Philippines")).toBeVisible();
+  await guest.close();
+});

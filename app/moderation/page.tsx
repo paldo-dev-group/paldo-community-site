@@ -176,6 +176,7 @@ function PendingCard({ e }: { e: EventRow & { sharer: string } }) {
       }
     >
       <p className="text-sm">Shared by {e.sharer}</p>
+      {e.organizer && <p className="mt-1 text-sm">By {e.organizer}</p>}
       {e.location && <p className="mt-1 text-sm">{e.location}</p>}
       <p className="mt-1 text-sm">
         <a href={e.url} target="_blank" rel="noopener noreferrer nofollow" className="underline">{hostnameOf(e.url)}</a>{" "}
@@ -187,7 +188,7 @@ function PendingCard({ e }: { e: EventRow & { sharer: string } }) {
 }
 
 const FIELD_LABEL: Record<string, string> = {
-  url: "Link", title: "Title", startsAt: "Starts", endsAt: "Ends", timezone: "Timezone", format: "Format", location: "Location", note: "Note",
+  url: "Link", title: "Title", startsAt: "Starts", endsAt: "Ends", timezone: "Timezone", format: "Format", location: "Location", organizer: "Organizer", note: "Note",
 };
 
 function RevisionCard({ r }: { r: RevisionItem }) {
