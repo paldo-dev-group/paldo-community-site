@@ -37,7 +37,7 @@ export function assertTransition(from: EventStatus, to: EventStatus): void {
 // ---- Material fields (plan §6.4): edits to these on a published event need re-review ----
 
 export const MATERIAL_FIELDS = [
-  "url", "title", "startsAt", "endsAt", "timezone", "format", "location", "note",
+  "url", "title", "startsAt", "endsAt", "timezone", "format", "location", "organizer", "note",
 ] as const;
 export type MaterialField = (typeof MATERIAL_FIELDS)[number];
 

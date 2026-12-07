@@ -37,7 +37,7 @@ async function Editor({ params }: Props) {
     url: e.url, title: e.title,
     startsAt: utcToZonedLocal(e.startsAt, e.timezone),
     endsAt: e.endsAt ? utcToZonedLocal(e.endsAt, e.timezone) : "",
-    timezone: e.timezone, format: e.format ?? "", location: e.location ?? "", note: e.note ?? "",
+    timezone: e.timezone, format: e.format ?? "", location: e.location ?? "", organizer: e.organizer ?? "", note: e.note ?? "",
     showAttribution: e.showAttribution, announceRequested: e.announceRequested,
   };
   const live = e.status === "published";
@@ -47,7 +47,7 @@ async function Editor({ params }: Props) {
     <>
       {live && !profile.canPublishDirectly && profile.role === "member" && (
         <p role="note" className="rounded-md border bg-muted p-3 text-sm">
-          This event is live. Changes to the link, title, time, format or location are reviewed by a moderator first;
+          This event is live. Changes to the link, title, time, format, location or organizer are reviewed by a moderator first;
           the current version stays visible until then.
         </p>
       )}

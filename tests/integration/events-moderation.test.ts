@@ -303,6 +303,36 @@ describe("edits of published events", () => {
     expect((await statusOf(id)).note).toBe("Reviewed note");
   });
 
+  it("saves the organizer on share, and changing it later goes through review", async () => {
+    const author = await fx.user("member");
+    const id = await share(author, { organizer: "Notion Philippines" });
+    expect((await statusOf(id)).organizer).toBe("Notion Philippines");
+    await approveTest(mod, id, { announcement: "announce_now" });
+    const original = await statusOf(id);
+    const same = { url: original.url, canonicalUrl: original.canonicalUrl, title: original.title, startsAt: original.startsAt, timezone: original.timezone };
+    const r = await editEvent(author, id, fx.event({ ...same, organizer: "Someone Else" }));
+    expect(r.ok && r.outcome).toBe("revision_created");
+    expect((await statusOf(id)).organizer).toBe("Notion Philippines"); // live version unchanged until approved
+    const [rev] = await db.select().from(eventRevisions).where(eq(eventRevisions.eventId, id));
+    expect((await approveRevision(mod, rev.id, { announcement: "none" })).ok).toBe(true);
+    expect((await statusOf(id)).organizer).toBe("Someone Else");
+  });
+
+  it("approving a revision made before the organizer existed leaves the organizer alone", async () => {
+    const author = await fx.user("member");
+    const id = await share(author, { organizer: "Keep Me" });
+    await approveTest(mod, id, { announcement: "none" });
+    const live = await statusOf(id);
+    const [rev] = await db.insert(eventRevisions).values({
+      eventId: id, revision: live.currentRevision + 1, authorId: author.id,
+      proposedFields: { url: live.url, canonicalUrl: live.canonicalUrl, title: "Old-shape edit", startsAt: live.startsAt.toISOString(), endsAt: null, timezone: live.timezone, format: null, location: null, note: null },
+    }).returning();
+    expect((await approveRevision(mod, rev.id, { announcement: "none" })).ok).toBe(true);
+    const after = await statusOf(id);
+    expect(after.title).toBe("Old-shape edit");
+    expect(after.organizer).toBe("Keep Me");
+  });
+
   it("refuses to approve a revision whose new start time has already passed, but still allows one that keeps its start", async () => {
     const { author, id, original } = await published();
     const newStart = new Date(Date.now() + 10 * 86_400_000);

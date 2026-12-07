@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Link2, MapPin, Video } from "lucide-react";
+import { Link2, MapPin, UserRound, Video } from "lucide-react";
 import { Avatar } from "@/components/site/avatar";
 import { EventCover } from "@/components/site/event-cover";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +38,12 @@ export function EventCard({ event, social = none, signedIn = false, headingLevel
           {cancelled && <Badge variant="destructive">Cancelled</Badge>}
           {event.isPaldoOrganized && <Badge>Paldo</Badge>}
         </div>
+        {event.organizer && (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <UserRound aria-hidden="true" className="size-4 shrink-0" />
+            <span className="truncate">By {event.organizer}</span>
+          </p>
+        )}
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Link2 aria-hidden="true" className="size-4 shrink-0" />
           <span className="truncate">{host}{event.sharedBy ? ` · shared by ${event.sharedBy.displayName}` : ""}</span>

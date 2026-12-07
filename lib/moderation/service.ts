@@ -164,11 +164,12 @@ export function approveRevision(
 
     const p = rev.proposedFields as {
       url: string; canonicalUrl: string; title: string; startsAt: string; endsAt: string | null;
-      timezone: string; format: ParsedEvent["format"]; location: string | null; note?: string | null;
+      timezone: string; format: ParsedEvent["format"]; location: string | null; organizer?: string | null; note?: string | null;
     };
     const applied = {
       url: p.url, canonicalUrl: p.canonicalUrl, title: p.title, startsAt: new Date(p.startsAt),
       endsAt: p.endsAt ? new Date(p.endsAt) : null, timezone: p.timezone, format: p.format, location: p.location,
+      ...(p.organizer !== undefined ? { organizer: p.organizer } : {}), // revisions made before the field existed leave it alone
       ...(p.note !== undefined ? { note: p.note } : {}),
     };
     // A new start time must still be in the future (same rule as approving a new event). Edits that keep the

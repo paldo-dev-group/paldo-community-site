@@ -147,7 +147,7 @@ export async function insertEvent(
         shortId, slug, creatorId: actor.id,
         url: input.url, canonicalUrl: input.canonicalUrl, title: input.title,
         startsAt: input.startsAt, endsAt: input.endsAt, timezone: input.timezone,
-        format: input.format, location: input.location, note: input.note,
+        format: input.format, location: input.location, organizer: input.organizer, note: input.note,
         showAttribution: input.showAttribution, announceRequested: input.announceRequested,
         status, publishedAt: status === "published" ? now : null,
       })
@@ -237,7 +237,7 @@ export type EditEventResult =
 function fieldsOf(e: ParsedEvent) {
   return {
     url: e.url, canonicalUrl: e.canonicalUrl, title: e.title, startsAt: e.startsAt,
-    endsAt: e.endsAt, timezone: e.timezone, format: e.format, location: e.location,
+    endsAt: e.endsAt, timezone: e.timezone, format: e.format, location: e.location, organizer: e.organizer,
     note: e.note, showAttribution: e.showAttribution, announceRequested: e.announceRequested,
   };
 }
@@ -342,7 +342,7 @@ export async function editEvent(
         proposedFields: {
           url: input.url, canonicalUrl: input.canonicalUrl, title: input.title,
           startsAt: input.startsAt.toISOString(), endsAt: input.endsAt?.toISOString() ?? null,
-          timezone: input.timezone, format: input.format, location: input.location, note: input.note,
+          timezone: input.timezone, format: input.format, location: input.location, organizer: input.organizer, note: input.note,
         },
       }).returning({ id: eventRevisions.id });
       await writeAudit(tx, { actorId: actor.id, action: "event.revision_requested", entityType: "event_revision", entityId: revision.id, metadata: { event: event.id, fields: changed.join(",") } });

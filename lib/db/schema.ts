@@ -146,6 +146,7 @@ export const events = pgTable(
     timezone: text("timezone").notNull().default("Asia/Manila"),
     format: eventFormatEnum("format"),
     location: text("location"),
+    organizer: text("organizer"), // who hosts the event, as named on its page (not the member who shared it)
     note: text("note"),
     // Cover image: processed WebP files in the public `event-covers` bucket. All three are set together, or none.
     coverPath: text("cover_path"),
@@ -171,6 +172,7 @@ export const events = pgTable(
     check("events_title_len", sql`char_length(${t.title}) between 1 and 120`),
     check("events_note_len", sql`${t.note} is null or char_length(${t.note}) <= 280`),
     check("events_location_len", sql`${t.location} is null or char_length(${t.location}) <= 120`),
+    check("events_organizer_len", sql`${t.organizer} is null or char_length(${t.organizer}) <= 80`),
     check(
       "events_cover_all_or_none",
       sql`(${t.coverPath} is null and ${t.coverThumbPath} is null and ${t.coverOrigin} is null) or (${t.coverPath} is not null and ${t.coverThumbPath} is not null and ${t.coverOrigin} is not null and ${t.coverOrigin} in ('link', 'upload'))`,
