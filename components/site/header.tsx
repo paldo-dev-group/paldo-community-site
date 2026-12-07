@@ -30,7 +30,17 @@ export function SiteHeader() {
 
 async function AuthNav() {
   const profile = await getCurrentProfile();
-  if (!profile) return <Link href="/sign-in" className={buttonVariants()}>Sign in</Link>;
+  if (!profile) {
+    return (
+      <div className="flex items-center gap-2 sm:gap-3">
+        <Link href="/sign-in" className={cn(buttonVariants(), "px-3 sm:px-5")}>Sign in</Link>
+        <Link href="/sign-in" className={cn(buttonVariants({ variant: "outline" }), "px-3 sm:px-5")}>
+          <span className="sm:hidden">Join</span>
+          <span className="hidden sm:inline">Join the community</span>
+        </Link>
+      </div>
+    );
+  }
   const moderator = hasRole(profile, "moderator");
   const [reviews, jobs] = moderator ? await Promise.all([pendingReviewCount(), pendingJobCount()]) : [0, 0];
   return (
