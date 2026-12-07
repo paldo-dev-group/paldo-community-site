@@ -24,7 +24,9 @@ test("guests get an invitation: hero, vision and mission, benefits, profile pitc
   await expect(main.getByRole("heading", { level: 2, name: "Ready to join the Paldo Gang?" })).toBeVisible();
   await expect(main.getByRole("link", { name: "community guidelines" })).toHaveAttribute("href", "/guidelines");
   await expect(page.getByRole("heading", { level: 1, name: "Upcoming Events" })).toHaveCount(0);
-  // header and footer stay
+  // header and footer stay, with a Join CTA next to Sign in
+  await expect(page.getByRole("banner").getByRole("link", { name: "Join the community" })).toHaveAttribute("href", "/sign-in");
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
   await expect(page.getByRole("link", { name: "PDG, Paldo Developers Group home" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Privacy notice" })).toBeVisible();
 });
