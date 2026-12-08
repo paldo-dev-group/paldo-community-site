@@ -126,7 +126,6 @@ export function SlotMachine() {
       const ball = q("[data-ball]");
       const stick = q("[data-stick]");
       const banner = q("[data-banner]");
-      const glow = q("[data-glow]");
       const body = q("[data-body]");
       const canvas = el.querySelector<HTMLCanvasElement>("canvas");
       let busy = false;
@@ -135,7 +134,6 @@ export function SlotMachine() {
       const ctx = gsap.context(() => {
         // Ambient layer: the marquee bulbs breathe while the machine waits.
         let attract: gsap.core.Tween | undefined = gsap.to(bulbs, { opacity: 0.85, duration: 0.9, ease: "sine.inOut", stagger: { each: 0.12, repeat: -1, yoyo: true } });
-        gsap.to(glow, { opacity: 0.55, duration: 2.2, ease: "sine.inOut", repeat: -1, yoyo: true });
 
         const play = () => {
           if (busy) return;
@@ -183,7 +181,6 @@ export function SlotMachine() {
             if (canvas) { stopDust(); stopDust = burstDust(canvas, gsap.ticker); }
           }, undefined, win)
             .fromTo(banner, { scale: 1 }, { scale: 1.12, duration: 0.22, ease: "back.out(3)", yoyo: true, repeat: 1 }, win)
-            .fromTo(glow, { scale: 0.9 }, { scale: 1.25, duration: 0.5, ease: "power2.out", yoyo: true, repeat: 1 }, win)
             .fromTo(body, { rotation: -0.8 }, { rotation: 0.8, duration: 0.06, repeat: 7, yoyo: true, ease: "none" }, win)
             .set(body, { rotation: 0 }, win + 0.5);
           tl.duration(win + 0.8);
@@ -206,7 +203,6 @@ export function SlotMachine() {
       <p role="status" className="sr-only">{status === "won" ? "Jackpot! Three Paldo stars." : ""}</p>
 
       <div aria-hidden="true" className="relative">
-        <div data-glow className="pointer-events-none absolute -inset-10 rounded-full bg-[radial-gradient(closest-side,rgba(251,191,36,0.45),rgba(99,102,241,0.25)_55%,transparent)] opacity-25" />
 
         <div data-body className="relative rounded-[28px] border border-soft/30 bg-gradient-to-b from-[#4F46E5] to-[#312E81] p-3 shadow-[0_24px_60px_-20px_rgba(79,70,229,0.8)]">
           <div className="flex justify-between px-2 pb-2">
