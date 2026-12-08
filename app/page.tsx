@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Camera, CalendarDays, Heart, IdCard, Megaphone, Share2, Users } from "lucide-react";
 import { EmptyState } from "@/components/site/event-card";
 import { EventTimeline } from "@/components/site/event-timeline";
+import { SlotMachine } from "@/components/site/slot-machine";
 import { buttonVariants } from "@/components/ui/button";
 import { listEventSocial } from "@/lib/attendance/service";
 import { getCurrentProfile } from "@/lib/auth/session";
@@ -82,19 +83,22 @@ async function GuestLanding() {
   const card = "rounded-xl border border-soft/25 bg-card p-6";
   return (
     <div className="flex flex-col gap-16 pb-8">
-      <section aria-labelledby="hero" className="mx-auto flex max-w-3xl flex-col items-center gap-6 pt-8 text-center md:pt-14">
-        <p className="rounded-full border border-soft/30 px-3 py-1 text-sm text-soft">Paldo Developers Group · Philippines</p>
-        <h1 id="hero" className="text-4xl leading-tight font-bold tracking-tight md:text-6xl">
-          Join the tech community that <span className="text-highlight">grows together.</span>
-        </h1>
-        <p className="max-w-xl text-lg text-muted-foreground">
-          Whether you are just starting out or years into your career, this is your place to find events, meet people and show your work. Register for free and join the Paldo Gang.
-        </p>
-        <div className="flex flex-wrap justify-center gap-3">
-          <Link href="/sign-in" className={buttonVariants({ size: "lg" })}>Join the community</Link>
-          <Link href="/events" className={buttonVariants({ size: "lg", variant: "outline" })}>Browse events</Link>
+      <section aria-labelledby="hero" className="mx-auto grid w-full max-w-6xl overflow-x-clip items-center gap-10 pt-8 md:grid-cols-[1.1fr_1fr] md:gap-12 md:pt-14">
+        <div className="flex flex-col items-center gap-6 text-center md:items-start md:text-left">
+          <p className="rounded-full border border-soft/30 px-3 py-1 text-sm text-soft">Paldo Developers Group · Philippines</p>
+          <h1 id="hero" className="text-4xl leading-tight font-bold tracking-tight md:text-6xl">
+            Join the tech community that <span className="text-highlight">grows together.</span>
+          </h1>
+          <p className="max-w-xl text-lg text-muted-foreground">
+            Whether you are just starting out or years into your career, this is your place to find events, meet people and show your work. Register for free and join the Paldo Gang.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3 md:justify-start">
+            <Link href="/sign-in" className={buttonVariants({ size: "lg" })}>Join the community</Link>
+            <Link href="/events" className={buttonVariants({ size: "lg", variant: "outline" })}>Browse events</Link>
+          </div>
+          <p className="text-sm text-muted-foreground">Free. Sign in with Google or GitHub in under a minute.</p>
         </div>
-        <p className="text-sm text-muted-foreground">Free. Sign in with Google or GitHub in under a minute.</p>
+        <SlotMachine />
       </section>
 
       <section aria-labelledby="purpose" className="mx-auto grid w-full max-w-4xl gap-4 md:grid-cols-2">

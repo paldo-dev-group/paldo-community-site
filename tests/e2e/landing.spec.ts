@@ -48,6 +48,42 @@ test("the landing page shows at most the next four events, and none of them has 
   await guest.close(); await ctx.close();
 });
 
+test("hero slot machine: starts on P D G, lands three Paldo stars, and the lever plays it again", async ({ page }) => {
+  await page.goto("/");
+  const main = page.locator("main");
+  const jackpot = main.getByRole("status").filter({ hasText: "Jackpot! Three Paldo stars." });
+  const lever = main.getByRole("button", { name: "Pull the lever to play again" });
+  await expect(lever).toBeVisible({ timeout: 60_000 });
+  await expect(jackpot).toHaveCount(0); // it begins on P D G, not on a win
+  await expect(jackpot).toBeVisible({ timeout: 20_000 });
+  // Replay: the win is cleared while it spins, then lands again.
+  await lever.click();
+  await expect(lever).toHaveAttribute("aria-disabled", "true");
+  await expect(jackpot).toHaveCount(0);
+  await expect(jackpot).toBeVisible({ timeout: 20_000 });
+});
+
+test("hero slot machine under reduced motion: no animation, jackpot shown at once, no lever", async ({ browser }) => {
+  const ctx = await browser.newContext({ reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  const main = page.locator("main");
+  await expect(main.getByRole("status").filter({ hasText: "Jackpot! Three Paldo stars." })).toBeVisible({ timeout: 60_000 });
+  await expect(main.getByRole("button", { name: "Pull the lever to play again" })).toBeHidden();
+  await ctx.close();
+});
+
+test("the hero never makes the page scroll sideways on a phone", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 800 } });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(5_500); // let the jackpot dust fly
+  const { scroll, inner } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+  expect(scroll).toBeLessThanOrEqual(inner);
+  await ctx.close();
+});
+
 test("signed-in members skip the hero and go straight to Upcoming Events", async ({ browser }) => {
   const ctx = await browser.newContext();
   await signInAs(ctx, "member");
