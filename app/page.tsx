@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { Camera, CalendarDays, Heart, IdCard, Megaphone, Share2, Users } from "lucide-react";
-import { EmptyState } from "@/components/site/event-card";
+import { Link2, ShieldCheck, Ticket } from "lucide-react";
+import { Benefits } from "@/components/landing/benefits";
+import { JoinCta } from "@/components/landing/join-cta";
+import { ProfileShowcase } from "@/components/landing/profile-showcase";
+import { Purpose } from "@/components/landing/purpose";
+import { EmptyState, EventCard } from "@/components/site/event-card";
 import { EventTimeline } from "@/components/site/event-timeline";
 import { SlotMachine } from "@/components/site/slot-machine";
 import { buttonVariants } from "@/components/ui/button";
@@ -47,21 +51,10 @@ async function MemberHome({ viewerId }: { viewerId: string }) {
 }
 
 const STEPS = [
-  { title: "Share a link", text: "Found a tech event? Paste its link and we fill in the details." },
-  { title: "We review and announce", text: "A moderator checks it, publishes it here and announces it in the Paldo Events WhatsApp group." },
-  { title: "Go, then share", text: "Say you're going, and post photos and a recap afterwards." },
+  { icon: Link2, title: "Share a link", text: "Found a tech event? Paste its link and we fill in the details." },
+  { icon: ShieldCheck, title: "We review and announce", text: "A moderator checks it, publishes it here and announces it in the Paldo Events WhatsApp group." },
+  { icon: Ticket, title: "Go, then share", text: "Say you're going, and post photos and a recap afterwards." },
 ];
-
-const BENEFITS = [
-  { icon: CalendarDays, title: "Every tech event in one place", text: "Meetups, workshops, conferences and hackathons, shared by people who actually go." },
-  { icon: Users, title: "See who is going", text: "Say you're going and see which community members will be there, so you never walk in alone." },
-  { icon: Megaphone, title: "Announced to the group", text: "Approved events are announced in the Paldo Events WhatsApp group for you." },
-  { icon: Share2, title: "Share events you find", text: "Paste a link and we fill in the details. Help others discover what you discovered." },
-  { icon: Camera, title: "Photo recaps", text: "Post photos and a recap after an event and keep the memories of the community." },
-  { icon: IdCard, title: "A profile that works for you", text: "Show who you are, what you build and where to find you, in one page." },
-];
-
-const AUDIENCE = ["Students", "Career shifters", "Developers and engineers", "Designers and creators", "Founders", "Event organizers"];
 
 const FAQ = [
   { q: "Is it free to join?", a: "Yes. Joining the Paldo Developers Group and using this site is free." },
@@ -70,20 +63,13 @@ const FAQ = [
   { q: "How do I get my event into the WhatsApp group?", a: "Share the link here. A moderator reviews it, publishes it and posts the announcement for you. You never need to share your WhatsApp account." },
 ];
 
-const PROFILE_POINTS = [
-  "Your photo, role and a short headline",
-  "Skills and what you are working on",
-  "Links to GitHub, LinkedIn, your portfolio and other platforms",
-  "Events you shared and attended, and your recaps",
-];
-
 async function GuestLanding() {
   const events = await listPublicEvents({ when: "upcoming", limit: 4 });
   const social = await listEventSocial(events.map((e) => e.id), null);
-  const card = "rounded-xl border border-soft/25 bg-card p-6";
+  const card = "rounded-2xl border border-soft/25 bg-card";
   return (
-    <div className="flex flex-col gap-16 pb-8">
-      <section aria-labelledby="hero" className="mx-auto grid w-full max-w-6xl overflow-x-clip items-center gap-10 pt-8 md:grid-cols-[1.1fr_1fr] md:gap-12 md:pt-14">
+    <div className="flex flex-col gap-24 overflow-x-clip pb-8 md:gap-32">
+      <section aria-labelledby="hero" className="mx-auto grid w-full items-center gap-10 overflow-x-clip pt-8 md:grid-cols-[1.1fr_1fr] md:gap-12 md:pt-14">
         <div className="flex flex-col items-center gap-6 text-center md:items-start md:text-left">
           <p className="rounded-full border border-soft/30 px-3 py-1 text-sm text-soft">Paldo Developers Group · Philippines</p>
           <h1 id="hero" className="text-4xl leading-tight font-bold tracking-tight md:text-6xl">
@@ -101,112 +87,65 @@ async function GuestLanding() {
         <SlotMachine />
       </section>
 
-      <section aria-labelledby="purpose" className="mx-auto grid w-full max-w-4xl gap-4 md:grid-cols-2">
-        <h2 id="purpose" className="sr-only">Our vision and mission</h2>
-        <div className={card}>
-          <h3 className="text-lg font-semibold text-highlight">Our vision</h3>
-          <p className="mt-2 text-muted-foreground">A Filipino tech community where everyone, from first-timer to veteran, can reach their goals in life, and where no one has to grow alone.</p>
-        </div>
-        <div className={card}>
-          <h3 className="text-lg font-semibold text-highlight">Our mission</h3>
-          <p className="mt-2 text-muted-foreground">To push each other forward: make tech events easy to find, bring people together in person and online, and give every member a place to be seen.</p>
-        </div>
-      </section>
+      <Purpose />
 
-      <section aria-labelledby="benefits" className="mx-auto w-full max-w-4xl">
-        <h2 id="benefits" className="mb-2 text-2xl font-semibold tracking-tight">What you get when you join</h2>
-        <p className="mb-6 text-muted-foreground">Made for: {AUDIENCE.join(", ")}.</p>
-        <ul aria-label="Member benefits" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {BENEFITS.map(({ icon: Icon, title, text }) => (
-            <li key={title} className={`${card} flex flex-col gap-2 p-5`}>
-              <Icon aria-hidden="true" className="size-6 text-highlight" />
-              <h3 className="text-lg font-semibold">{title}</h3>
-              <p className="text-sm text-muted-foreground">{text}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <Benefits />
 
-      <section aria-labelledby="portfolio" className="mx-auto grid w-full max-w-4xl items-center gap-8 md:grid-cols-2">
-        <div className="flex flex-col gap-3">
-          <h2 id="portfolio" className="text-2xl font-semibold tracking-tight">Your profile is your portfolio</h2>
-          <p className="text-muted-foreground">Every member gets a profile page. Use it as a living portfolio and a set of credentials: one link that shows who you are and what you have done in the community.</p>
-          <ul className="flex flex-col gap-2 text-sm">
-            {PROFILE_POINTS.map((point) => (
-              <li key={point} className="flex gap-2"><Heart aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-highlight" /><span>{point}</span></li>
-            ))}
-          </ul>
-          <p className="text-sm text-muted-foreground">Private to members by default. You decide if it is public.</p>
-        </div>
-        <div aria-hidden="true" className={`${card} flex flex-col gap-4`}>
-          <div className="flex items-center gap-4">
-            <span className="flex size-14 items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground">YN</span>
-            <div>
-              <p className="font-semibold">Your Name</p>
-              <p className="text-sm text-muted-foreground">Frontend developer · Manila</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2 text-xs">
-            {["TypeScript", "React", "Open source"].map((t) => <span key={t} className="rounded-full border border-soft/30 px-2 py-1">{t}</span>)}
-          </div>
-          <div className="flex flex-wrap gap-2 text-xs text-soft">
-            {["GitHub", "LinkedIn", "Portfolio"].map((t) => <span key={t} className="rounded-md bg-background/60 px-2 py-1">{t}</span>)}
-          </div>
-          <p className="text-xs text-muted-foreground">Sample profile</p>
-        </div>
-      </section>
+      <ProfileShowcase />
 
       <section aria-labelledby="coming-up">
-        <h2 id="coming-up" className="mx-auto mb-4 w-full max-w-4xl text-2xl font-semibold tracking-tight">Upcoming in tech</h2>
+        <h2 id="coming-up" className="mb-6 text-3xl font-bold tracking-tight md:text-4xl">Upcoming in tech</h2>
         {events.length === 0 ? (
           <EmptyState title="No upcoming events yet">Join and share the first one.</EmptyState>
         ) : (
           <>
-            <EventTimeline events={events} social={social} signedIn={false} nested />
-            <div className="mx-auto w-full max-w-4xl">
+            <ul className="grid gap-4 lg:grid-cols-2">
+              {events.map((e) => <EventCard key={e.id} event={e} social={social.get(e.id)} signedIn={false} showDate />)}
+            </ul>
+            <div className="mt-6">
               <Link href="/events" className={buttonVariants({ variant: "outline" })}>See all events</Link>
             </div>
           </>
         )}
       </section>
 
-      <section aria-labelledby="how" className="mx-auto w-full max-w-4xl">
-        <h2 id="how" className="mb-6 text-2xl font-semibold tracking-tight">How it works</h2>
-        <ol aria-label="Steps" className="grid gap-4 md:grid-cols-3">
-          {STEPS.map((s, i) => (
-            <li key={s.title} className="flex flex-col gap-2 rounded-xl border border-soft/25 bg-card p-5">
-              <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{i + 1}</span>
-              <h3 className="text-lg font-semibold text-highlight">{s.title}</h3>
-              <p className="text-sm text-muted-foreground">{s.text}</p>
+      <section aria-labelledby="how">
+        <h2 id="how" className="mb-8 text-3xl font-bold tracking-tight md:text-4xl">How it works</h2>
+        <ol aria-label="Steps" className="grid gap-5 md:grid-cols-3">
+          {STEPS.map(({ icon: Icon, title, text }, i) => (
+            <li key={title} className={`${card} flex flex-col gap-3 p-6`}>
+              <div className="flex items-center justify-between">
+                <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-xl bg-highlight text-[#101225]"><Icon className="size-6" /></span>
+                <span aria-hidden="true" className="font-logo text-4xl text-soft/40">{String(i + 1).padStart(2, "0")}</span>
+              </div>
+              <h3 className="text-xl font-semibold text-highlight">{title}</h3>
+              <p className="text-muted-foreground">{text}</p>
             </li>
           ))}
         </ol>
       </section>
 
-      <section aria-labelledby="gang" className={`${card} mx-auto flex w-full max-w-4xl flex-col items-start gap-3`}>
-        <h2 id="gang" className="text-2xl font-semibold tracking-tight">The Paldo Gang</h2>
-        <p className="max-w-xl text-muted-foreground">Meet the people behind the community. Guests can browse the members who made their profile public.</p>
-        <Link href="/members" className={buttonVariants({ variant: "outline" })}>Meet the Paldo Gang</Link>
+      <section aria-labelledby="gang" className={`${card} flex flex-col items-start gap-4 p-8 md:flex-row md:items-center md:justify-between md:p-10`}>
+        <div className="flex max-w-2xl flex-col gap-3">
+          <h2 id="gang" className="text-3xl font-bold tracking-tight md:text-4xl">Who&apos;s inside the community</h2>
+          <p className="text-lg text-muted-foreground">Developers, designers, students and organizers from across the Philippines. See the people behind the Paldo Gang. Guests can browse the members who made their profile public.</p>
+        </div>
+        <Link href="/members" className={buttonVariants({ size: "lg", variant: "outline" })}>See who&apos;s inside</Link>
       </section>
 
-      <section aria-labelledby="faq" className="mx-auto w-full max-w-4xl">
-        <h2 id="faq" className="mb-4 text-2xl font-semibold tracking-tight">Questions</h2>
+      <section aria-labelledby="faq" className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-16">
+        <h2 id="faq" className="text-3xl font-bold tracking-tight md:text-4xl">Questions</h2>
         <div className="flex flex-col gap-3">
           {FAQ.map(({ q, a }) => (
-            <details key={q} className="rounded-xl border border-soft/25 bg-card px-5 py-3">
-              <summary className="cursor-pointer font-medium">{q}</summary>
-              <p className="mt-2 text-sm text-muted-foreground">{a}</p>
+            <details key={q} className={`${card} px-5 py-4`}>
+              <summary className="cursor-pointer text-lg font-medium">{q}</summary>
+              <p className="mt-2 text-muted-foreground">{a}</p>
             </details>
           ))}
         </div>
       </section>
 
-      <section aria-labelledby="join" className="mx-auto flex w-full max-w-4xl flex-col items-center gap-4 rounded-xl border border-soft/25 bg-card p-8 text-center">
-        <h2 id="join" className="text-3xl font-bold tracking-tight">Ready to join the Paldo Gang?</h2>
-        <p className="max-w-xl text-muted-foreground">Register in under a minute and start finding events, meeting people and building your profile.</p>
-        <Link href="/sign-in" className={buttonVariants({ size: "lg" })}>Join the community</Link>
-        <p className="text-sm text-muted-foreground">By joining you agree to our <Link href="/guidelines" className="underline">community guidelines</Link>.</p>
-      </section>
+      <JoinCta />
     </div>
   );
 }
