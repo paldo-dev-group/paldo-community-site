@@ -12,10 +12,6 @@ function MiniReels({ count, shown, large = false }: { count: number; shown: bool
   const on = shown || reduce;
   return (
     <div className="relative mx-auto w-full max-w-md">
-      <div
-        className="pointer-events-none absolute -inset-8 rounded-full bg-[radial-gradient(closest-side,rgba(251,191,36,0.4),rgba(99,102,241,0.22)_55%,transparent)] transition-opacity duration-1000 motion-reduce:transition-none"
-        style={{ opacity: on ? 1 : 0, transitionDelay: reduce ? "0s" : `${1.8 + count * 0.4}s` }}
-      />
       <div className="relative rounded-3xl border border-soft/30 bg-gradient-to-b from-[#4F46E5] to-[#312E81] p-3 shadow-[0_24px_60px_-24px_rgba(79,70,229,0.8)]">
         <div className={`mx-auto grid gap-2 rounded-2xl bg-[#0b0d1c] p-2 shadow-[inset_0_6px_18px_rgba(0,0,0,0.7)] ${large ? "w-48 sm:w-56" : "w-full"}`} style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
           {Array.from({ length: count }, (_, i) => {

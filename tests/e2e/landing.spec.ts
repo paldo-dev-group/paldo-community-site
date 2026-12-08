@@ -125,24 +125,24 @@ test("what you get: benefits light up one at a time while scrolling", async ({ b
   await ctx.close();
 });
 
-test("final call to action: the reels land and the stars pop, and reduced motion shows it landed", async ({ browser }) => {
+test("final call to action: the four reels land on JOIN, and reduced motion shows it landed", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await page.goto("/");
   const cta = page.locator("section[aria-labelledby=join]");
   await expect(cta).toBeAttached({ timeout: 60_000 });
-  await expect(cta.locator("svg.opacity-100")).toHaveCount(0); // not landed before it is seen
+  await expect(cta.locator("[class*='ring-highlight/80']")).toHaveCount(0); // not landed before it is seen
   // Re-scroll until it lands: late layout shifts can push the section out of view for a moment.
   await expect(async () => {
     await cta.evaluate((el) => el.scrollIntoView({ block: "center" }));
-    await expect(cta.locator("svg.opacity-100")).toHaveCount(3, { timeout: 5_000 });
+    await expect(cta.locator("[class*='ring-highlight/80']")).toHaveCount(4, { timeout: 5_000 });
   }).toPass({ timeout: 30_000 });
   await ctx.close();
 
   const calm = await browser.newContext({ reducedMotion: "reduce" });
   const p2 = await calm.newPage();
   await p2.goto("/");
-  await expect(p2.locator("section[aria-labelledby=join] svg.opacity-100")).toHaveCount(3, { timeout: 60_000 });
+  await expect(p2.locator("section[aria-labelledby=join] [class*='ring-highlight/80']")).toHaveCount(4, { timeout: 60_000 });
   await expect(p2.locator("[aria-label='Member benefits'] > li[data-lit=true]")).toHaveCount(6); // everything lit
   await calm.close();
 });

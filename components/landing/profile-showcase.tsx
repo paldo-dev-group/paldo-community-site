@@ -55,7 +55,6 @@ export function ProfileShowcase() {
       </div>
 
       <div aria-hidden="true" className="relative mx-auto w-full max-w-2xl">
-        <div className="pointer-events-none absolute -inset-6 rounded-[2rem] bg-[radial-gradient(closest-side,rgba(99,102,241,0.35),transparent)]" />
         <div className="relative overflow-hidden rounded-3xl border border-soft/30 bg-card shadow-[0_30px_80px_-30px_rgba(79,70,229,0.8)]">
           <div className="relative h-28 bg-gradient-to-r from-[#4F46E5] via-[#6366F1] to-[#A5B4FC] md:h-36">
             <div className="absolute inset-0 opacity-30 [background-image:radial-gradient(rgba(255,255,255,0.9)_1px,transparent_1px)] [background-size:18px_18px]" />

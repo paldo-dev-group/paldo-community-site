@@ -55,7 +55,7 @@ export function Benefits() {
               data-i={i}
               data-lit={lit}
               className={`flex items-center gap-5 rounded-2xl border bg-card p-6 transition-all duration-500 motion-reduce:transition-none md:min-h-40 md:p-8 ${
-                lit ? "scale-100 border-highlight/70 opacity-100 shadow-[0_0_44px_-12px_rgba(251,191,36,0.5)]" : `scale-[0.98] border-soft/20 ${idle ? "opacity-75" : "opacity-40"}`
+                lit ? "scale-100 border-highlight/70 opacity-100" : `scale-[0.98] border-soft/20 ${idle ? "opacity-75" : "opacity-40"}`
               }`}
             >
               <span className={`flex size-14 shrink-0 items-center justify-center rounded-xl transition-colors duration-500 ${lit ? "bg-highlight text-[#101225]" : "bg-primary/20 text-highlight"}`}>
