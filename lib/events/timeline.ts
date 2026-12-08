@@ -5,6 +5,11 @@ export function formatClock(d: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" }).format(d);
 }
 
+/** "Wed, Dec 10" in the event's own timezone, for cards shown without a day marker. */
+export function formatDayShort(d: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric" }).format(d);
+}
+
 const ymd = (d: Date, timeZone: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d); // 2026-11-30
 

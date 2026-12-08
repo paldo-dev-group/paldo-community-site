@@ -20,7 +20,8 @@ test("guests get an invitation: hero, vision and mission, benefits, profile pitc
   await expect(main.getByRole("heading", { level: 2, name: "Upcoming in tech" })).toBeVisible();
   await expect(main.getByRole("heading", { level: 2, name: "How it works" })).toBeVisible();
   await expect(main.getByRole("list", { name: "Steps" }).getByRole("listitem")).toHaveCount(3);
-  await expect(main.getByRole("link", { name: "Meet the Paldo Gang" })).toHaveAttribute("href", "/members");
+  await expect(main.getByRole("heading", { level: 2, name: "Who's inside the community" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "See who's inside" })).toHaveAttribute("href", "/members");
   await expect(main.getByRole("heading", { level: 2, name: "Ready to join the Paldo Gang?" })).toBeVisible();
   await expect(main.getByRole("link", { name: "community guidelines" })).toHaveAttribute("href", "/guidelines");
   await expect(page.getByRole("heading", { level: 1, name: "Upcoming Events" })).toHaveCount(0);
@@ -82,6 +83,68 @@ test("the hero never makes the page scroll sideways on a phone", async ({ browse
   const { scroll, inner } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
   expect(scroll).toBeLessThanOrEqual(inner);
   await ctx.close();
+});
+
+test("header is dark, stays on top while scrolling, and centres the nav", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  await expect(header.getByRole("navigation", { name: "Main" })).toBeVisible({ timeout: 60_000 });
+  const nav = (await header.getByRole("navigation", { name: "Main" }).boundingBox())!;
+  expect(Math.abs(nav.x + nav.width / 2 - 720)).toBeLessThan(4); // the nav sits in the middle
+  await page.evaluate(() => window.scrollTo(0, 1500));
+  await page.waitForTimeout(300);
+  const box = (await header.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(-1);
+  expect(box.y).toBeLessThanOrEqual(1); // still at the top after scrolling
+  await ctx.close();
+});
+
+test("landing sections use the full container width on desktop", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  await expect(page.locator("main").getByRole("heading", { level: 2, name: "How it works" })).toBeVisible({ timeout: 60_000 });
+  const how = (await page.locator("section[aria-labelledby=how]").boundingBox())!;
+  expect(how.width).toBeGreaterThan(1250); // the header container is 1440 minus its side padding
+  await ctx.close();
+});
+
+test("what you get: benefits light up one at a time while scrolling", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  const items = page.getByRole("list", { name: "Member benefits" }).getByRole("listitem");
+  await expect(items.first()).toBeAttached({ timeout: 60_000 });
+  for (const i of [0, 3, 5]) {
+    await items.nth(i).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await expect(page.locator("[aria-label='Member benefits'] > li[data-lit=true]")).toHaveCount(1);
+    await expect(items.nth(i)).toHaveAttribute("data-lit", "true");
+  }
+  await ctx.close();
+});
+
+test("final call to action: the reels land and the stars pop, and reduced motion shows it landed", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  const cta = page.locator("section[aria-labelledby=join]");
+  await expect(cta).toBeAttached({ timeout: 60_000 });
+  await expect(cta.locator("svg.opacity-100")).toHaveCount(0); // not landed before it is seen
+  // Re-scroll until it lands: late layout shifts can push the section out of view for a moment.
+  await expect(async () => {
+    await cta.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await expect(cta.locator("svg.opacity-100")).toHaveCount(3, { timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
+  await ctx.close();
+
+  const calm = await browser.newContext({ reducedMotion: "reduce" });
+  const p2 = await calm.newPage();
+  await p2.goto("/");
+  await expect(p2.locator("section[aria-labelledby=join] svg.opacity-100")).toHaveCount(3, { timeout: 60_000 });
+  await expect(p2.locator("[aria-label='Member benefits'] > li[data-lit=true]")).toHaveCount(6); // everything lit
+  await calm.close();
 });
 
 test("signed-in members skip the hero and go straight to Upcoming Events", async ({ browser }) => {

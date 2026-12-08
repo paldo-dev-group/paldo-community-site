@@ -25,7 +25,7 @@ const REELS = [0, 1, 2].map(buildReel);
 const BULBS = 16;
 const DUST_COLORS = ["#FBBF24", "#FDE68A", "#A5B4FC", "#6366F1", "#F8FAFC"];
 
-function ReelCell({ sym }: { sym: Sym }) {
+export function ReelCell({ sym }: { sym: string }) {
   return (
     <div className="aspect-[100/120] w-full">
       {sym === "STAR" ? (
@@ -39,10 +39,10 @@ function ReelCell({ sym }: { sym: Sym }) {
   );
 }
 
-type Tick = (t: number, dt: number) => void;
+export type Tick = (t: number, dt: number) => void;
 
 /** Gold and lavender dust: a short canvas burst driven by the GSAP ticker. */
-function burstDust(canvas: HTMLCanvasElement, ticker: { add: (fn: Tick) => void; remove: (fn: Tick) => void }) {
+export function burstDust(canvas: HTMLCanvasElement, ticker: { add: (fn: Tick) => void; remove: (fn: Tick) => void }) {
   const g = canvas.getContext("2d");
   if (!g) return () => {};
   const dpr = Math.min(window.devicePixelRatio || 1, 2);

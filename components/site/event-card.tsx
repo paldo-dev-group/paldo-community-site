@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import type { EventSocial } from "@/lib/attendance/service";
 import { hostnameOf, isPast } from "@/lib/events/present";
 import type { PublicEvent } from "@/lib/events/queries";
-import { formatClock } from "@/lib/events/timeline";
+import { formatClock, formatDayShort } from "@/lib/events/timeline";
 import { setAttendanceAction } from "@/app/events/[slug]/actions";
 
 const none: EventSocial = { going: 0, mine: null, avatars: [] };
@@ -17,8 +17,9 @@ const none: EventSocial = { going: 0, mine: null, avatars: [] };
  * The title is the link, stretched over the whole card so a click anywhere opens the details drawer; the Going and
  * Not going buttons sit above that link. Guests get the going count only (no buttons, no names).
  * Render under a day marker: the title is an h3 (h4 when the list sits under a section heading).
+ * `showDate` adds the day to the time line, for lists with no day markers (the landing page).
  */
-export function EventCard({ event, social = none, signedIn = false, headingLevel = 3 }: { event: PublicEvent; social?: EventSocial; signedIn?: boolean; headingLevel?: 3 | 4 }) {
+export function EventCard({ event, social = none, signedIn = false, headingLevel = 3, showDate = false }: { event: PublicEvent; social?: EventSocial; signedIn?: boolean; headingLevel?: 3 | 4; showDate?: boolean }) {
   const Heading = headingLevel === 4 ? "h4" : "h3";
   const cancelled = event.status === "cancelled";
   const open = event.status === "published" && !isPast(event.startsAt, event.endsAt);
@@ -29,7 +30,7 @@ export function EventCard({ event, social = none, signedIn = false, headingLevel
     <li className="relative flex gap-4 rounded-xl border border-soft/25 bg-card p-4 transition-colors hover:bg-muted/60 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="text-sm text-muted-foreground">
-          {formatClock(event.startsAt, event.timezone)} <span className="text-xs">{event.timezone}</span>
+          {showDate && `${formatDayShort(event.startsAt, event.timezone)} · `}{formatClock(event.startsAt, event.timezone)} <span className="text-xs">{event.timezone}</span>
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Heading className={`text-xl font-semibold leading-snug text-highlight ${cancelled ? "line-through" : ""}`}>

@@ -18,7 +18,7 @@ export default function RootLayout({ children, drawer }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${roboto.variable} ${righteous.variable} ${poppins.variable} h-full antialiased`}
+      className={`${roboto.variable} ${righteous.variable} ${poppins.variable} h-full scroll-pt-24 antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <a href="#main" className="sr-only focus:not-sr-only focus:p-2">Skip to content</a>
